@@ -6,7 +6,16 @@ export const FORMATION_DAYS = 66; // Lally et al. 2009: median ~66 days to autom
 const MAX_LOOKBACK = 800;
 
 const k = (id: string, d: string) => `${id}|${d}`;
-export const isDone = (s: State, h: Habit, d: string) => !!s.checkins[k(h.id, d)];
+
+/** 0..1 progress of a habit on a day. A tiny win or a plain check-in counts as complete. */
+export function dayProgress(s: State, h: Habit, d: string): number {
+  const c = s.checkins[k(h.id, d)];
+  if (!c) return 0;
+  if (c.tiny) return 1;
+  if (h.target && h.target > 0) return Math.min(1, Math.max(0, (c.value ?? 0) / h.target));
+  return 1;
+}
+export const isDone = (s: State, h: Habit, d: string) => dayProgress(s, h, d) >= 1;
 export const isFrozen = (s: State, h: Habit, d: string) => !!s.freezes[k(h.id, d)];
 
 export function isScheduled(h: Habit, d: string): boolean {
@@ -27,6 +36,7 @@ export interface HabitStats {
   current: number; longest: number; total: number; comebacks: number;
   unit: 'day' | 'week';
   doneToday: boolean; tinyToday: boolean; dueToday: boolean;
+  progress: number; valueToday: number;       // today's 0..1 progress and logged amount
   formationPct: number; stage: Stage; freezesLeft: number;
   neverTwice: boolean;            // missed the last scheduled day and not done today yet
   weekDone: number; weekTarget: number;
@@ -44,7 +54,7 @@ export function freezesLeft(s: State, h: Habit, d: string): number {
 export function habitStats(s: State, h: Habit, today: string): HabitStats {
   const start = diffDays(today, h.created) > MAX_LOOKBACK ? addDays(today, -MAX_LOOKBACK) : h.created;
   let run = 0, longest = 0, comebacks = 0, prevMissed = false;
-  const total = Object.keys(s.checkins).filter(x => x.startsWith(h.id + '|')).length;
+  const total = Object.keys(s.checkins).filter(x => x.startsWith(h.id + '|') && isDone(s, h, x.slice(h.id.length + 1))).length;
   const weekly = h.schedule.kind === 'weekly';
   const times = h.schedule.kind === 'weekly' ? h.schedule.times : 0;
   let neverTwice = false;
@@ -82,6 +92,7 @@ export function habitStats(s: State, h: Habit, today: string): HabitStats {
   return {
     current: run, longest, total, comebacks, unit: weekly ? 'week' : 'day',
     doneToday, tinyToday: !!s.checkins[k(h.id, today)]?.tiny, dueToday,
+    progress: dayProgress(s, h, today), valueToday: s.checkins[k(h.id, today)]?.value ?? 0,
     formationPct: Math.min(1, total / FORMATION_DAYS), stage: stageFor(total),
     freezesLeft: freezesLeft(s, h, today), neverTwice,
     weekDone: wk, weekTarget: times,

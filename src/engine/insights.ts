@@ -1,6 +1,6 @@
 import { addDays, DOW_LONG, dow } from '../dates';
 import type { Habit, State } from '../types';
-import { isDone, isScheduled, weekCount } from './streaks';
+import { dayProgress, isDone, isScheduled, weekCount } from './streaks';
 
 const habits = (s: State) => s.goals.filter((g): g is Habit => g.type === 'habit' && !g.archived);
 
@@ -10,7 +10,7 @@ export function dayRate(s: State, d: string): number | null {
   for (const h of habits(s)) {
     if (d < h.created) continue;
     if (h.schedule.kind === 'weekly') { if (isDone(s, h, d)) { due++; done++; } continue; }
-    if (isScheduled(h, d)) { due++; if (isDone(s, h, d)) done++; }
+    if (isScheduled(h, d)) { due++; done += dayProgress(s, h, d); }
     else if (isDone(s, h, d)) { due++; done++; }
   }
   return due ? done / due : null;
@@ -25,7 +25,7 @@ export function weekRate(s: State, today: string): { pct: number; done: number; 
     for (let i = 0; i < 7; i++) {
       const d = addDays(today, -i);
       if (d < h.created) continue;
-      if (isScheduled(h, d)) { due++; if (isDone(s, h, d)) done++; }
+      if (isScheduled(h, d)) { due++; done += dayProgress(s, h, d); }
     }
   }
   return { pct: due ? done / due : 0, done, due };

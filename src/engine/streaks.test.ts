@@ -88,3 +88,31 @@ describe('formation', () => {
     const st = habitStats(s, h, T); expect(st.stage).toBe('Automatic'); expect(st.formationPct).toBe(1);
   });
 });
+
+describe('amount goals (e.g. 3000 ml)', () => {
+  const water = () => mk({ id: 'w', target: 3000, unit: 'ml', step: 250 });
+  it('partial amount is progress, not a completion', () => {
+    const h = water(); const s = emptyState(); s.goals = [h];
+    s.checkins[`w|${T}`] = { tiny: false, value: 1500 };
+    const st = habitStats(s, h, T);
+    expect(st.progress).toBe(0.5); expect(st.doneToday).toBe(false); expect(st.total).toBe(0); expect(st.valueToday).toBe(1500);
+  });
+  it('reaching the target completes the day and extends the streak', () => {
+    const h = water(); const s = emptyState(); s.goals = [h];
+    s.checkins[`w|${addDays(T, -1)}`] = { tiny: false, value: 3000 };
+    s.checkins[`w|${T}`] = { tiny: false, value: 3200 };
+    const st = habitStats(s, h, T);
+    expect(st.progress).toBe(1); expect(st.doneToday).toBe(true); expect(st.current).toBe(2);
+  });
+  it('a partial day breaks the streak like a miss', () => {
+    const h = water(); const s = emptyState(); s.goals = [h];
+    s.checkins[`w|${addDays(T, -2)}`] = { tiny: false, value: 3000 };
+    s.checkins[`w|${addDays(T, -1)}`] = { tiny: false, value: 500 };
+    expect(habitStats(s, h, T).current).toBe(0);
+  });
+  it('the tiny version counts as a full win even with an amount target', () => {
+    const h = water(); const s = emptyState(); s.goals = [h];
+    s.checkins[`w|${T}`] = { tiny: true };
+    expect(habitStats(s, h, T).doneToday).toBe(true);
+  });
+});
