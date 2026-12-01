@@ -1,5 +1,5 @@
 // Offline-first: cache-first for same-origin GETs, refreshed in the background.
-const CACHE = 'stride-v2';
+const CACHE = 'stride-v3';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './manifest.webmanifest', './icons/icon-192.png'])).then(() => self.skipWaiting()));
 });

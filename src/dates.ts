@@ -14,3 +14,12 @@ export const fmtLong = (k: string) => parse(k).toLocaleDateString(undefined, { w
 export const fmtShort = (k: string) => parse(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 export const DOW_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const DOW_LONG = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+
+// ---- month helpers ----
+export const monthStart = (k: string) => k.slice(0, 7) + '-01';
+export const addMonths = (k: string, n: number) => { const d = parse(monthStart(k)); d.setMonth(d.getMonth() + n); return keyOf(d); };
+export const daysInMonth = (k: string) => { const d = parse(monthStart(k)); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); };
+export const fmtMonth = (k: string) => parse(monthStart(k)).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+export const fmtDay = (k: string) => parse(k).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+export const fmtWeekday = (k: string) => parse(k).toLocaleDateString(undefined, { weekday: 'long' });
+export const monthsBetween = (a: string, b: string) => { const x = parse(a), y = parse(b); return (y.getFullYear() - x.getFullYear()) * 12 + (y.getMonth() - x.getMonth()); };
