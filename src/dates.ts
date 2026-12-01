@@ -1,0 +1,16 @@
+// All dates are local calendar days as 'YYYY-MM-DD'. Parsed at noon to dodge DST edges.
+const pad = (n: number) => String(n).padStart(2, '0');
+export const keyOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const parse = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+let override: string | null = null;
+export const setToday = (k: string | null) => { override = k; };
+export const today = () => override ?? keyOf(new Date());
+export const addDays = (k: string, n: number) => { const d = parse(k); d.setDate(d.getDate() + n); return keyOf(d); };
+export const dow = (k: string) => parse(k).getDay(); // 0=Sun
+export const weekStart = (k: string) => addDays(k, -((dow(k) + 6) % 7)); // Monday
+export const diffDays = (a: string, b: string) => Math.round((parse(a).getTime() - parse(b).getTime()) / 86400000);
+export const monthOf = (k: string) => k.slice(0, 7);
+export const fmtLong = (k: string) => parse(k).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+export const fmtShort = (k: string) => parse(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+export const DOW_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const DOW_LONG = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
