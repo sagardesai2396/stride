@@ -52,4 +52,23 @@ export function download(name: string, mime: string, text: string) {
   a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+
+const isStandalone = () => { try { return matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true; } catch { return false; } };
+const isTouch = () => (navigator.maxTouchPoints ?? 0) > 0;
+export type SaveResult = 'shared' | 'downloaded' | 'cancelled';
+/**
+ * Save a text file. On phones (and in an installed Home Screen app, where a hidden download link is often ignored) the share sheet
+ * is used so the file can go to Files, Calendar, WhatsApp, Drive. Falls back to a normal download everywhere else.
+ */
+export async function saveFile(name: string, mime: string, text: string): Promise<SaveResult> {
+  try {
+    const file = new File([text], name, { type: mime });
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if ((isStandalone() || isTouch()) && typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
+      try { await nav.share({ files: [file], title: name }); return 'shared'; }
+      catch (e: any) { if (e && e.name === 'AbortError') return 'cancelled'; /* otherwise fall through to download */ }
+    }
+  } catch { /* File constructor unsupported: use download */ }
+  download(name, mime, text); return 'downloaded';
+}
 export { fromMin };

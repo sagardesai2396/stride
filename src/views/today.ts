@@ -5,13 +5,13 @@ import { dayScore } from '../engine/analytics';
 import { tasksOn } from '../engine/planning';
 import { fmtDur } from '../engine/schedule';
 import { habitStats } from '../engine/streaks';
-import { download, dayICS } from '../ics';
+import { dayICS, saveFile } from '../ics';
 import { get, mutate } from '../store';
 import { backupAge } from '../sheets/prefs';
 import { reviewMonthKey, reviewWeekKey } from '../sheets/review';
 import { timeline } from '../ui/timeline';
 import { taskRow } from '../ui/tasks';
-import { esc, icon, now, pct, proj, projColor, reg, render, ring, toast, ui } from '../ui/core';
+import { CAP, esc, icon, moreBtn, now, pct, proj, projColor, reg, render, ring, toast, ui } from '../ui/core';
 import { activeHabits, habitPill } from './habits';
 import { openLapseCards } from './lapse';
 
@@ -64,9 +64,9 @@ export function todoList(date: string): string {
   const order = [...sec.overdue, ...sec.dueToday, ...sec.going], star = new Set(order.length > 3 ? order.slice(0, 3).map(t => t.id) : []);
   const block = (key: string, title: string, tone: string, ts: typeof sec.open, withActions = false) => {
     if (!ts.length) return '';
-    const manual = hasManualOrder(ts), sortable = ts.length > 1;
+    const manual = hasManualOrder(ts), sortable = ts.length > 1, cap = ui.expanded.has(`today:${date}:${key}`) ? Infinity : CAP.today, shown = ts.slice(0, cap), hidden = ts.length - shown.length;
     return `<div class="sec-h ${tone}" style="margin-top:12px"><b>${title}</b><span class="muted small">${manual ? `<button class="link" data-a="sort-auto" data-ids="${ts.map(t => t.id).join(',')}">Sort by priority</button> · ` : ''}${ts.length}</span></div>
-      <div data-sort-group="${key}">${ts.map(t => taskRow(t, { star: star.has(t.id), edit: true, sort: sortable, extra: withActions ? odActions(t) : '' })).join('')}</div>`;
+      <div data-sort-group="${key}">${shown.map(t => taskRow(t, { star: star.has(t.id), edit: true, sort: sortable, extra: withActions ? odActions(t) : '' })).join('')}</div>${hidden ? moreBtn(`today:${date}:${key}`, hidden) : ''}`;
   };
   return `${star.size ? `<p class="hint" style="margin:0">Start with the starred items.${sec.open.length > 1 ? ' Drag ⋮⋮ to change the order.' : ''}</p>` : ''}
     ${block('overdue', 'Overdue', 'bad', sec.overdue, true)}${block('today', date === now() ? 'Finish today' : 'Due this day', 'warn', sec.dueToday)}${block('going', 'In progress', '', sec.going)}
@@ -116,9 +116,10 @@ export function viewToday(): string {
 reg({
   'dayview': el => { ui.dayView = el.dataset.v as 'timeline' | 'list'; render(); },
   'autofit': el => { const r = runAutoFit(el.dataset.date!); toast(r.placed ? `Placed ${r.placed} task${r.placed > 1 ? 's' : ''}${r.unplaced ? `, ${r.unplaced} did not fit` : ''}` : 'Nothing fit. Shorten tasks or free up time.'); },
-  'day-ics': el => { const r = dayICS(get(), el.dataset.date!); if (!r.count) return toast('No timed tasks to export yet'); download(`stride-${el.dataset.date}.ics`, 'text/calendar', r.text); toast(`${r.count} events exported. Open the file to add them to Calendar.`); },
+  'day-ics': el => { const r = dayICS(get(), el.dataset.date!); if (!r.count) return toast('No timed tasks to export yet'); saveFile(`stride-${el.dataset.date}.ics`, 'text/calendar', r.text).then(x => { if (x !== 'cancelled') toast(`${r.count} events ready. Open the file to add them to Calendar.`); }); },
   'energy': el => { logEnergy(Number(el.dataset.v)); toast('Logged. Thanks.'); },
   'start-early': el => { startNow(el.dataset.id!); toast('Started. It is on your list now.'); },
+  'show-more': el => { ui.expanded.add(el.dataset.key!); render(); },
   'prio-open': el => { ui.prioOpen = ui.prioOpen === el.dataset.id ? '' : el.dataset.id!; render(); },
   'prio-set': el => { ui.prioOpen = ''; const id = el.dataset.id!, v = el.dataset.v as 'must' | 'should' | 'could'; setPriority(id, v); toast(`Priority: ${({ must: 'High', should: 'Medium', could: 'Low' })[v]}`); },
   'sort-auto': el => { clearRanks(String(el.dataset.ids).split(',')); toast('Sorted by finish date, then priority'); },

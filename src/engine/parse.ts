@@ -14,9 +14,12 @@ type DateRes = { due?: string; dueMonth?: string } | null;
 function inferDate(d: number, m: number, y: number | undefined, today: string): string | null {
   const ty = Number(today.slice(0, 4));
   if (y !== undefined) { if (y < 100) y += 2000; return isValidYMD(y, m, d) ? keyOf(new Date(y, m - 1, d, 12)) : null; }
-  if (!isValidYMD(ty, m, d)) return null;
-  const k = keyOf(new Date(ty, m - 1, d, 12));
-  return k >= today ? k : isValidYMD(ty + 1, m, d) ? keyOf(new Date(ty + 1, m - 1, d, 12)) : null;
+  for (let yy = ty; yy <= ty + 8; yy++) { // up to 8 years ahead so 29 Feb finds the next leap year
+    if (!isValidYMD(yy, m, d)) continue;
+    const k = keyOf(new Date(yy, m - 1, d, 12));
+    if (k >= today) return k;
+  }
+  return null;
 }
 function inferMonth(m: number, y: number | undefined, today: string): string {
   const ty = Number(today.slice(0, 4)), tm = Number(today.slice(5, 7));

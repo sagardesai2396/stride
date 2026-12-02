@@ -4,9 +4,9 @@ import { activeOn, byUrgency, loadOn, taskEnd, taskMonth, taskStart } from '../e
 import { weekCapacity } from '../engine/planning';
 import { progressOf } from '../engine/projects';
 import { fmtDur } from '../engine/schedule';
-import { weekICS, download } from '../ics';
+import { weekICS, saveFile } from '../ics';
 import { get } from '../store';
-import { activeProjects, bar, esc, icon, now, pct, proj, projColor, reg, render, toast, ui } from '../ui/core';
+import { activeProjects, bar, CAP, esc, icon, moreBtn, now, pct, proj, projColor, reg, render, toast, ui } from '../ui/core';
 import { taskRow } from '../ui/tasks';
 import { monthGroups, workRow } from '../ui/work';
 import { scheduleCard } from './today';
@@ -47,7 +47,7 @@ function weekView(): string {
   <div class="card">${days.map(d => {
     const dts = activeOn(s, d, t0).sort(byUrgency(s)), key = (t: any) => t.done || taskStart(t) === d || taskEnd(s, t) === d || t.date === d || d === t0 && taskEnd(s, t) < d;
     const full = dts.filter(key), cont = dts.filter(x => !key(x)), dt = parse(d), load = loadOn(s, d, t0);
-    return `<div class="wday ${d === t0 ? 'today' : ''}"><div class="wh"><button data-a="plan-day" data-date="${d}" style="flex:1"><b>${fmtWeekday(d).slice(0, 3)} ${dt.getDate()} ${dt.toLocaleDateString(undefined, { month: 'short' })}</b>${d === t0 ? ' <span class="tag">Today</span>' : ''} <span class="muted small">${dts.length ? `${dts.length} item${dts.length > 1 ? 's' : ''}${load ? ' · ' + fmtDur(load) : ''}` : ''}</span></button><button class="add" data-a="task-new" data-date="${d}" aria-label="Add task on ${fmtDay(d)}">${icon('plus', 20)}</button></div>${full.map(t => taskRow(t)).join('')}${cont.map(contRow).join('')}${dts.length ? '' : '<p class="sub" style="padding:2px 0 4px">Nothing planned</p>'}</div>`; }).join('')}</div>
+    return `<div class="wday ${d === t0 ? 'today' : ''}"><div class="wh"><button data-a="plan-day" data-date="${d}" style="flex:1"><b>${fmtWeekday(d).slice(0, 3)} ${dt.getDate()} ${dt.toLocaleDateString(undefined, { month: 'short' })}</b>${d === t0 ? ' <span class="tag">Today</span>' : ''} <span class="muted small">${dts.length ? `${dts.length} item${dts.length > 1 ? 's' : ''}${load ? ' · ' + fmtDur(load) : ''}` : ''}</span></button><button class="add" data-a="task-new" data-date="${d}" aria-label="Add task on ${fmtDay(d)}">${icon('plus', 20)}</button></div>${full.slice(0, CAP.week).map(t => taskRow(t)).join('')}${cont.slice(0, CAP.weekCont).map(contRow).join('')}${full.length > CAP.week || cont.length > CAP.weekCont ? `<button class="link" data-a="plan-day" data-date="${d}">Open the day to see ${Math.max(0, full.length - CAP.week) + Math.max(0, cont.length - CAP.weekCont)} more</button>` : ''}${dts.length ? '' : '<p class="sub" style="padding:2px 0 4px">Nothing planned</p>'}</div>`; }).join('')}</div>
   <div class="actions"><button class="btn small ghost" data-a="week-ics" data-week="${w}">${icon('calendar', 14)} Add week to Calendar</button><button class="btn small ghost" data-a="open-review" data-week="${w}">Weekly review</button></div>`;
 }
 
@@ -65,6 +65,6 @@ reg({
   'plan-mode': el => { ui.planMode = el.dataset.v as any; if (!ui.planDate) ui.planDate = now(); ui.tlScroll = -1; render(); },
   'plan-nav': el => { const n = Number(el.dataset.v); ui.planDate = ui.planMode === 'month' ? addMonths(monthStart(ui.planDate), n) : addDays(ui.planDate, n * (ui.planMode === 'week' ? 7 : 1)); ui.tlScroll = -1; render(); },
   'plan-day': el => { ui.planMode = 'day'; ui.planDate = el.dataset.date!; ui.tlScroll = -1; render(); },
-  'week-ics': el => { const r = weekICS(get(), el.dataset.week!); if (!r.count) return toast('No timed tasks this week yet'); download(`stride-week-${el.dataset.week}.ics`, 'text/calendar', r.text); toast(`${r.count} events exported`); },
+  'week-ics': el => { const r = weekICS(get(), el.dataset.week!); if (!r.count) return toast('No timed tasks this week yet'); saveFile(`stride-week-${el.dataset.week}.ics`, 'text/calendar', r.text).then(x => { if (x !== 'cancelled') toast(`${r.count} events ready`); }); },
 });
 export { proj, progressOf };

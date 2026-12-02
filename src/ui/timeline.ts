@@ -19,7 +19,7 @@ function itemHtml(i: Item, lay: { col: number; cols: number }, bad: boolean): st
     return `<div class="tl-item ttask ${i.done ? 'done' : ''} ${bad ? 'bad' : ''}" data-a="task-edit" data-id="${t.id}" data-tid="${t.id}" style="${style};--c:${c}">
       <div class="tt"><button class="cbx" data-a="task-toggle" data-id="${t.id}" aria-label="${i.done ? 'Undo' : 'Mark done'}: ${esc(t.title)}">${i.done ? icon('check', 13) : ''}</button><span>${esc(t.title)}</span></div>
       ${h > 40 ? `<div class="tm">${range}${p ? ' · ' + esc(p.title) : ''}</div>` : ''}
-      <span class="mv" data-drag="move" aria-label="Drag to move">${icon('grip', 16)}</span><span class="rs" data-drag="resize" aria-label="Drag to resize"></span></div>`;
+      <span class="mv" data-drag="move" aria-hidden="true">${icon('grip', 16)}</span><span class="rs" data-drag="resize" aria-hidden="true"></span></div>`;
   }
   if (i.kind === 'habit') return `<div class="tl-item habit ${i.done ? 'done' : ''} ${bad ? 'bad' : ''}" data-a="open-detail" data-id="${i.id}" style="${style}"><div class="tt"><button class="cbx" data-a="${i.done ? 'undo' : 'toggle'}" data-id="${i.id}" aria-label="${i.done ? 'Undo' : 'Mark done'}: ${esc(i.title)}">${i.done ? icon('check', 13) : ''}</button><span>${esc(i.title)}</span></div>${h > 40 ? `<div class="tm">Habit · ${range}</div>` : ''}</div>`;
   if (i.block?.kind === 'focus') return `<div class="tl-item focus" style="${style}"><div class="tt"><span>${icon('bolt', 13)} ${esc(i.title)}</span></div>${h > 40 ? `<div class="tm">${range}</div>` : ''}</div>`;
@@ -35,7 +35,7 @@ export function timeline(date: string): string {
   let lines = '';
   for (let h = 0; h <= 24; h++) lines += `<div class="tl-line" style="top:${h * HH}px">${h < 24 ? `<b>${fmtClock(h * 60).replace(':00', '')}</b>` : ''}</div>`;
   const off = `${from > 0 ? `<div class="tl-off" style="top:0;height:${px(from)}px"></div>` : ''}${to < 1440 ? `<div class="tl-off" style="top:${px(to)}px;height:${px(1440 - to)}px"></div>` : ''}`;
-  const d = new Date(), nowLine = date === today() ? `<div class="tl-now" style="top:${px(d.getHours() * 60 + d.getMinutes())}px" aria-label="Now"></div>` : '';
+  const d = new Date(), nowLine = date === today() ? `<div class="tl-now" style="top:${px(d.getHours() * 60 + d.getMinutes())}px" role="separator" aria-label="Now"></div>` : '';
   return `<div class="tl-wrap"><div class="tl-scroll" id="tlscroll" data-date="${date}"><div class="tl" style="height:${24 * HH}px">
     <div class="tl-grid" data-a="tl-tap" data-date="${date}">${lines}${off}</div>${items.map(i => itemHtml(i, lay[i.key] ?? { col: 0, cols: 1 }, bad.has(i.key))).join('')}${nowLine}</div></div>
     <p class="tl-hint">Tap an empty slot to add. Drag <span class="inl">${icon('grip', 12)}</span> to move, pull the bottom bar to resize.${bad.size ? ' <b style="color:var(--bad-ink)">Red outline = overlaps something.</b>' : ''}</p></div>`;

@@ -1,3 +1,5 @@
+import { sanitizeState } from './sanitize';
+
 export type Schedule =
   | { kind: 'daily' }
   | { kind: 'days'; days: number[] }      // 0=Sun..6=Sat
@@ -72,27 +74,22 @@ export const emptyState = (): State => ({
   projects: [], monthGoals: [], tasks: [], blocks: [], sessions: [], energy: [], dayPlans: {}, monthReviews: [],
   active: null, version: DB_VERSION,
 });
-/** Fill any missing keys (older saves, imports) so the app never meets undefined. */
+/** Rebuild a state from storage or a backup file: migrate old versions, then check and clean every record (see sanitize.ts). Never throws. */
 export function normalize(raw: any): State {
-  const e = emptyState(); const s: any = { ...e, ...(raw || {}) };
-  s.settings = { ...e.settings, ...(raw?.settings || {}) };
-  for (const k of Object.keys(e) as (keyof State)[]) {
-    if (Array.isArray(e[k]) && !Array.isArray(s[k])) s[k] = [];
-    if (!Array.isArray(e[k]) && typeof e[k] === 'object' && e[k] !== null && (typeof s[k] !== 'object' || s[k] === null)) s[k] = (e as any)[k];
+  const e = emptyState(); let src: any = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const v = typeof src.version === 'number' ? src.version : 0;
+  // migrations run on the raw records first (they read old fields), then everything is sanitized
+  if (v < 4 && Array.isArray(src.tasks)) {
+    const goals = Array.isArray(src.monthGoals) ? src.monthGoals : [];
+    src = { ...src, tasks: src.tasks.map((t: any) => {
+      if (!t || typeof t !== 'object') return t; const x: any = { ...t };
+      if (v < 3 && !x.due && !x.dueMonth && x.goalId) { const g = goals.find((y: any) => y && y.id === x.goalId); if (g) x.dueMonth = g.month; }       // v3: monthly goal month becomes the finish month
+      if (!x.from) { if (x.date) { x.from = x.date; if (!x.due && !x.dueMonth && !x.auto) x.due = x.date; } else x.from = x.created; }                    // v4: planned day becomes the start
+      if (x.date && !x.start) delete x.date;
+      if (x.due && x.from > x.due) x.from = x.due;
+      return x; }) };
   }
-  if (!Array.isArray(s.settings.workDays) || !s.settings.workDays.length) s.settings.workDays = [0, 1, 2, 3, 4, 5, 6];
-  // v3: tasks that hang off a monthly goal get that month as their 'complete by' month
-  if ((raw?.version ?? 0) < 3) for (const t of s.tasks as any[]) if (!t.due && !t.dueMonth && t.goalId) { const g = s.monthGoals.find((x: any) => x.id === t.goalId); if (g) t.dueMonth = g.month; }
-  // v4: every task gets a start date; the old auto-planner fields go away
-  if ((raw?.version ?? 0) < 4) for (const t of s.tasks as any[]) {
-    if (!t.from) {
-      if (t.date) { t.from = t.date; if (!t.due && !t.dueMonth && !t.auto) t.due = t.date; }   // planned day becomes the start; date-only tasks stay one-day tasks
-      else t.from = t.created;
-    }
-    if (t.date && !t.start) delete t.date;                                                      // `date` now only pins a time block
-    if (t.due && t.from > t.due) t.from = t.due;
-    delete t.auto; delete t.locked; delete t.overflow; delete t.weekOf;
-  }
-  s.version = DB_VERSION;
-  return s as State;
+  const s = sanitizeState(src, e);
+  for (const t of s.tasks) { const end = t.due ?? (t.dueMonth ? t.dueMonth + '-31' : undefined); if (t.from && end && t.from > end) t.from = t.due ?? undefined; }
+  return { ...s, version: DB_VERSION };
 }

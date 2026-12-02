@@ -1,5 +1,5 @@
 import { SCIENCE } from '../science';
-import { download } from '../ics';
+import { saveFile } from '../ics';
 import { get, mutate, replace } from '../store';
 import { emptyState } from '../types';
 import { activeProjects, closeSheet, esc, icon, input, now, pushSheet, reg, regChange, render, sheetFrame, toast, toggle, ui } from '../ui/core';
@@ -12,9 +12,9 @@ function prefsSheet(): string {
   const s = get(), arch = s.goals.filter(g => g.archived), archP = s.projects.filter(p => p.archived), age = backupAge();
   return sheetFrame('Preferences', `
   <div class="group">
-    <div class="grow-row"><span>Your name</span><input data-change="pref-name" value="${esc(s.settings.name)}" placeholder="Optional" autocomplete="given-name" style="width:160px;text-align:right"/></div>
-    <div class="grow-row"><span>Day starts</span><input type="time" data-change="pref-dayStart" value="${esc(s.settings.dayStart)}" style="width:160px"/></div>
-    <div class="grow-row"><span>Day ends</span><input type="time" data-change="pref-dayEnd" value="${esc(s.settings.dayEnd)}" style="width:160px"/></div>
+    <div class="grow-row"><span>Your name</span><input aria-label="Your name" data-change="pref-name" value="${esc(s.settings.name)}" placeholder="Optional" autocomplete="given-name" style="width:160px;text-align:right"/></div>
+    <div class="grow-row"><span>Day starts</span><input aria-label="Day starts" type="time" data-change="pref-dayStart" value="${esc(s.settings.dayStart)}" style="width:160px"/></div>
+    <div class="grow-row"><span>Day ends</span><input aria-label="Day ends" type="time" data-change="pref-dayEnd" value="${esc(s.settings.dayEnd)}" style="width:160px"/></div>
     <div class="grow-row col"><span>Work days <small class="muted">(when Stride plans work)</small></span><div class="chips" style="margin:0">${DOW_NAMES.map((n, i) => `<button type="button" class="chip ${s.settings.workDays.includes(i) ? 'on' : ''}" data-a="pref-wd" data-v="${i}">${n}</button>`).join('')}</div></div>
     <div class="grow-row col"><span>Planned work per day <small class="muted">(weekly capacity)</small></span><div class="seg">${[180, 240, 360, 480].map(m => `<button type="button" class="${s.settings.dailyBudget === m ? 'on' : ''}" data-a="pref-budget" data-v="${m}">${m / 60}h</button>`).join('')}</div></div>
   </div>
@@ -37,9 +37,11 @@ function scienceSheet(): string {
 }
 export const prefSheets = { prefs: prefsSheet, science: scienceSheet };
 
-export function exportBackup() {
-  download(`stride-backup-${keyOf(new Date())}.json`, 'application/json', JSON.stringify(get(), null, 2));
-  mutate(s => { s.settings.lastBackup = now(); });
+/** Save a backup file (share sheet on phones). Counts as backed up only once the file really went somewhere. */
+export async function exportBackup(): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const r = await saveFile(`stride-backup-${keyOf(new Date())}.json`, 'application/json', JSON.stringify(get(), null, 2));
+  if (r !== 'cancelled') mutate(s => { s.settings.lastBackup = now(); });
+  return r;
 }
 reg({
   'open-prefs': () => { ui.sheet = { kind: 'prefs' }; ui.sheetStack = []; render(); },
@@ -48,7 +50,7 @@ reg({
   'pref-wd': el => { const n = Number(el.dataset.v), cur = get().settings.workDays; const next = cur.includes(n) ? cur.filter(x => x !== n) : [...cur, n].sort(); if (!next.length) return toast('Keep at least one work day'); mutate(x => { x.settings.workDays = next; }); },
   'pref-budget': el => { mutate(x => { x.settings.dailyBudget = Number(el.dataset.v); }); },
   'unarchive-project': el => { mutate(s => { s.projects.find(p => p.id === el.dataset.id)!.archived = false; }); },
-  'export': () => { exportBackup(); toast('Backup saved to your Files / Downloads'); },
+  'export': async () => { const r = await exportBackup(); toast(r === 'cancelled' ? 'Backup cancelled' : r === 'shared' ? 'Backup ready. Save it to Files or Drive.' : 'Backup saved to your Downloads'); },
   'reset': () => { if (confirm('Erase all goals, projects, tasks and history on this device? This cannot be undone.')) { replace(emptyState()); closeSheet(); } },
 });
 regChange({

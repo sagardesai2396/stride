@@ -43,6 +43,7 @@ export const ICON_NAMES = ['heart', 'apple', 'coffee', 'leaf', 'paw', 'bed', 'dr
 export const AREA_ICON: Record<string, string> = { Health: 'heart', Mind: 'book', Career: 'dumbbell', Money: 'coin', Relationships: 'heart', Creative: 'leaf' };
 
 export function icon(name: string | undefined, size = 22, area?: string): string {
-  const n = name && ICONS[name] ? name : (area && AREA_ICON[area]) || 'heart';
+  const own = (k: string | undefined) => !!k && Object.prototype.hasOwnProperty.call(ICONS, k);
+  const n = own(name) ? name! : (area && Object.prototype.hasOwnProperty.call(AREA_ICON, area) && AREA_ICON[area]) || 'heart';
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 }

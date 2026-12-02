@@ -14,7 +14,7 @@ export type Tab = 'today' | 'plan' | 'projects' | 'habits' | 'insights';
 export type Sheet = { kind: string; [k: string]: any };
 export const ui = {
   tab: 'today' as Tab, planMode: 'week' as 'month' | 'week' | 'day', planDate: '' as string, dayView: 'list' as 'timeline' | 'list',
-  sheet: null as Sheet | null, tlScroll: -1, sheetStack: [] as Sheet[], refocus: '', prioOpen: '',
+  sheet: null as Sheet | null, tlScroll: -1, sheetStack: [] as Sheet[], refocus: '', prioOpen: '', expanded: new Set<string>(),
 };
 export const AREAS = ['Business', 'Health', 'Study', 'Personal', 'Money', 'Family'];
 export const AREA_ICON: Record<string, string> = { Business: 'flag', Health: 'heart', Study: 'book', Personal: 'star', Money: 'coin', Family: 'heart' };
@@ -69,9 +69,9 @@ export const prioFlag = (p: string) => `<span class="pr ${p}">${icon('flag', 12)
 export const prioButton = (id: string, p: string, open: boolean) => `<button type="button" class="pr pbtn ${p} ${open ? 'open' : ''}" data-a="prio-open" data-id="${id}" aria-expanded="${open}" aria-label="Priority: ${PRIO_LABEL[p] ?? p}. Tap to change">${icon('flag', 12)}${PRIO_LABEL[p] ?? p}</button>`;
 
 export function sheetFrame(title: string, body: string, footer = '', o: { left?: string; right?: string; short?: boolean } = {}) {
-  const left = o.left ?? (ui.sheetStack.length ? `<button class="link" data-a="sheet-back">${icon('left', 18)}</button>` : '<span></span>');
+  const left = o.left ?? (ui.sheetStack.length ? `<button class="link" data-a="sheet-back" aria-label="Back">${icon('left', 18)}</button>` : '<span></span>');
   const right = o.right ?? '<button class="link" data-a="close">Close</button>';
-  return `<div class="sheet-wrap ${flags.anim ? 'anim' : ''} ${o.short ? 'short' : ''}"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-head"><div class="l">${left}</div><b>${title}</b><div class="r">${right}</div></div><div class="sheet-body">${body}</div>${footer ? `<div class="sheet-foot">${footer}</div>` : ''}</div></div>`;
+  return `<div class="sheet-wrap ${flags.anim ? 'anim' : ''} ${o.short ? 'short' : ''}"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title.replace(/<[^>]*>/g, ''))}" tabindex="-1"><div class="sheet-head"><div class="l">${left}</div><b>${title}</b><div class="r">${right}</div></div><div class="sheet-body" tabindex="0">${body}</div>${footer ? `<div class="sheet-foot">${footer}</div>` : ''}</div></div>`;
 }
 
 /** Read every [data-field] in the open sheet into sheet.d so a re-render doesn't lose typing. */
@@ -84,6 +84,9 @@ export function collect() {
 }
 export const dataOf = (el: HTMLElement) => el.dataset;
 
+/** Long lists show the first rows and a "Show N more" button (keeps the screen quick and readable). */
+export const CAP = { today: 15, week: 6, weekCont: 4, month: 25 };
+export const moreBtn = (key: string, hidden: number) => `<button class="btn small ghost" style="margin:8px 0 2px" data-a="show-more" data-key="${esc(key)}">Show ${hidden} more</button>`;
 /** Change handlers for inputs that save as you type or on blur: <input data-change="name">. */
 export const CH: Record<string, (el: HTMLInputElement) => void> = {};
 export const regChange = (h: Record<string, (el: HTMLInputElement) => void>) => Object.assign(CH, h);

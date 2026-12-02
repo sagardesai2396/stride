@@ -1,6 +1,6 @@
 import { addDays, DOW_NAMES, fmtShort, diffDays, keyOf, today as todayFn } from '../dates';
 import { habitStats, freezesLeft, FORMATION_DAYS, MILESTONES } from '../engine/streaks';
-import { download, habitICS } from '../ics';
+import { habitICS, saveFile } from '../ics';
 import { ICON_NAMES, icon } from '../icons';
 import { get, mutate, uid } from '../store';
 import type { Goal, Habit, Milestone, Schedule } from '../types';
@@ -174,6 +174,6 @@ reg({
   'unarchive': el => { if (activeGoals().length >= MAX_ACTIVE) return toast('Archive another goal first.'); mutate(s => { s.goals.find(x => x.id === el.dataset.id)!.archived = false; }); },
   'h-step': el => { const m = get().goals.find(g => g.id === el.dataset.id) as Milestone; const st = m.steps.find(x => x.id === el.dataset.step)!; mutate(() => { st.done = !st.done; }); if (st.done) toast(m.steps.every(x => x.done) ? 'All steps done! 🎉' : 'Step done ✓. Momentum builds.'); },
   'ms-log': el => { const n = Number((document.getElementById('logval') as HTMLInputElement).value); if (!n) return toast('Enter an amount'); const m = get().goals.find(g => g.id === el.dataset.id) as Milestone; mutate(() => { m.current = Math.round((m.current + n) * 100) / 100; m.log.push({ date: now(), value: n }); }); toast(m.current >= m.target ? 'Goal reached! 🎉🎉' : m.current / m.target >= 0.75 ? 'Almost there. Finish line in sight!' : 'Progress logged ✓'); },
-  'h-ics': el => { const h = get().goals.find(g => g.id === el.dataset.id) as Habit; download(`${h.title.replace(/\W+/g, '-')}.ics`, 'text/calendar', habitICS(h, now())); },
+  'h-ics': el => { const h = get().goals.find(g => g.id === el.dataset.id) as Habit; saveFile(`${h.title.replace(/\W+/g, '-') || 'habit'}.ics`, 'text/calendar', habitICS(h, now())); },
 });
 export { keyOf, todayFn, popSheet };

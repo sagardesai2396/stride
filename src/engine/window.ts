@@ -1,9 +1,17 @@
-import { addDays, diffDays, dow, fmtDay, fmtShort, monthEnd, monthOf } from '../dates';
+import { diffDays, dow, fmtDay, fmtShort, monthEnd, monthOf } from '../dates';
 import type { Project, State, Task } from '../types';
 
 export const DEFAULT_ESTIMATE = 60;
 const RANK = { must: 0, should: 1, could: 2 } as const;
-export const projectOf = (s: State, t: Task): Project | undefined => (t.projectId ? s.projects.find(p => p.id === t.projectId) : undefined);
+// project lookup by id, rebuilt only when the data changes (store.ts bumps a hidden revision on every change)
+const projCache = new WeakMap<object, { rev: number; arr: Project[]; len: number; map: Map<string, Project> }>();
+function projectMap(s: State): Map<string, Project> {
+  const rev = (s as any)._rev ?? 0, c = projCache.get(s);
+  if (c && c.rev === rev && c.arr === s.projects && c.len === s.projects.length) return c.map;
+  const map = new Map<string, Project>(); for (const p of s.projects) map.set(p.id, p);
+  projCache.set(s, { rev, arr: s.projects, len: s.projects.length, map }); return map;
+}
+export const projectOf = (s: State, t: Task): Project | undefined => (t.projectId ? projectMap(s).get(t.projectId) : undefined);
 const projectLive = (s: State, t: Task) => { const p = projectOf(s, t); return !p || (!p.archived && p.status !== 'paused'); };
 
 /** First day the task shows on Today. */
@@ -57,7 +65,7 @@ export const nextUp = (s: State, today: string): Task | undefined => s.tasks.fil
 /** Order for lists: nearest end date first, then High > Medium > Low, then bigger first. */
 export const byUrgency = (s: State) => (a: Task, b: Task) => {
   const ea = taskEnd(s, a), eb = taskEnd(s, b);
-  return ea < eb ? -1 : ea > eb ? 1 : RANK[a.priority] - RANK[b.priority] || (b.estimate || 0) - (a.estimate || 0);
+  return ea < eb ? -1 : ea > eb ? 1 : RANK[a.priority] - RANK[b.priority] || (b.estimate || 0) - (a.estimate || 0) || (a.created < b.created ? -1 : a.created > b.created ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 };
 
 /** Order on Today: tasks you arranged by hand first (by rank), then the rest by urgency. Consistent for any mix of ranked and unranked tasks. */
@@ -70,9 +78,10 @@ export const applyRanks = (ids: string[]): Record<string, number> => Object.from
 /** Does any task in the group carry a hand-made order? */
 export const hasManualOrder = (ts: Task[]) => ts.some(t => t.rank != null);
 
+/** Work days in [from, to] without looping over every day. */
 function workDaysIn(s: State, from: string, to: string): number {
-  let n = 0; for (let d = from, i = 0; d <= to && i < 800; d = addDays(d, 1), i++) if (s.settings.workDays.includes(dow(d))) n++;
-  return n;
+  if (to < from) return 0; const total = diffDays(to, from) + 1, wd = s.settings.workDays, start = dow(from);
+  let n = Math.floor(total / 7) * wd.length; for (let i = 0; i < total % 7; i++) if (wd.includes((start + i) % 7)) n++; return n;
 }
 /** Minutes of effort a task asks of one day: its time spread evenly over the work days left in its window. */
 export function effortOn(s: State, t: Task, date: string, today: string): number {

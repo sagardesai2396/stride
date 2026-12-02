@@ -20,6 +20,13 @@ const SHEETS: Record<string, (sh: any) => string> = { ...taskSheets, ...projectS
 const TABS: [Tab, string, string][] = [['today', 'sun', 'Today'], ['plan', 'calendar', 'Plan'], ['projects', 'folder', 'Projects'], ['habits', 'repeat', 'Habits'], ['insights', 'chart', 'Insights']];
 const root = () => document.getElementById('app')!;
 let lastSheetKey = '';
+let hadSheet = false, opener: string | null = null, lastClick: string | null = null;
+/** A selector that finds the same control again after the screen is redrawn (controls are identified by their data attributes). */
+function selectorOf(el: Element | null): string | null {
+  if (!el || !(el instanceof HTMLElement)) return null; const a = el.dataset.a, tag = el.tagName.toLowerCase();
+  if (!a) return el.id ? `#${CSS.escape(el.id)}` : el.dataset.field ? `${tag}[data-field="${el.dataset.field}"]` : null;
+  let q = `${tag}[data-a="${a}"]`; for (const k of ['id', 'date', 'v', 'week', 'month', 'key', 'project', 'step', 'bid']) if (el.dataset[k]) q += `[data-${k}="${CSS.escape(el.dataset[k]!)}"]`; return q;
+}
 
 function onboarding(): string {
   const s = get().settings;
@@ -34,6 +41,7 @@ function renderApp() {
   const s = get();
   if (!s.settings.onboarded) { root().innerHTML = onboarding(); return; }
   const sb = document.querySelector('.sheet-body')?.scrollTop ?? 0, wy = window.scrollY;
+  const prevFocus = document.activeElement && document.activeElement !== document.body ? selectorOf(document.activeElement) : null;
   const sh = ui.sheet, sk = sh ? sh.kind + (sh.id ?? sh.taskId ?? '') : '';
   flags.anim = !!sk && sk !== lastSheetKey; lastSheetKey = sk;
   const main = ui.tab === 'today' ? viewToday() : ui.tab === 'plan' ? viewPlan() : ui.tab === 'projects' ? viewProjects() : ui.tab === 'habits' ? viewHabits() : viewInsights();
@@ -41,13 +49,20 @@ function renderApp() {
   root().innerHTML = `<main class="page" ${sh ? 'inert' : ''}>${main}</main><nav class="tabbar" aria-label="Main" ${sh ? 'inert' : ''}>${TABS.map(([id, ic, lb]) => `<button class="${ui.tab === id ? 'on' : ''}" data-a="tab" data-v="${id}" ${ui.tab === id ? 'aria-current="page"' : ''}>${icon(ic, 24)}${lb}</button>`).join('')}</nav>${sheetHtml.replace('class="sheet-wrap ', 'class="sheet-wrap ')}`;
   const nb = document.querySelector('.sheet-body'); if (nb) nb.scrollTop = sb; else window.scrollTo(0, wy);
   keepTimelineScroll();
+  // focus management: into a sheet when it opens, back to its opener when it closes, and back to the same control after a redraw
+  const sheetEl = document.querySelector<HTMLElement>('.sheet');
+  if (sh && !hadSheet) opener = lastClick;
+  if (sh && flags.anim) sheetEl?.focus({ preventScroll: true });
+  else if (!sh && hadSheet) { const o = opener && document.querySelector<HTMLElement>(opener); if (o) o.focus({ preventScroll: true }); opener = null; }
+  else if (prevFocus && (document.activeElement === document.body || !document.activeElement)) document.querySelector<HTMLElement>(prevFocus)?.focus({ preventScroll: true });
+  hadSheet = !!sh;
   if (ui.refocus) { const el = document.querySelector<HTMLElement>(ui.refocus); ui.refocus = ''; if (el) { el.focus(); if (el instanceof HTMLInputElement) { const n = el.value.length; try { el.setSelectionRange(n, n); } catch { /* not supported */ } } } }
 }
 
 function onClick(e: Event) {
   if (wasDragging()) return;
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-a]'); if (!el || el.tagName === 'INPUT') return;
-  const a = el.dataset.a!;
+  const a = el.dataset.a!; if (a !== 'close' && a !== 'sheet-back') lastClick = selectorOf(el);
   if (ui.sheet?.d && a !== 'close' && a !== 'sheet-back') collect();
   const h = H[a]; if (h) { h(el, e); return; }
 }
@@ -55,7 +70,8 @@ function onChange(e: Event) {
   const el = e.target as HTMLInputElement;
   const c = el.dataset.change; if (c && CH[c]) CH[c](el);
   if (el.dataset.a === 'import' && el.files?.[0]) {
-    el.files[0].text().then(t => { try { const j = JSON.parse(t); if (!Array.isArray(j.goals) && !Array.isArray(j.tasks)) throw 0; replace(j); toast('Backup restored'); } catch { toast('That file is not a valid backup'); } });
+    const f = el.files[0]; if (f.size > 20 * 1024 * 1024) { toast('That file is too large to be a Stride backup'); return; }
+    f.text().then(t => { try { const j = JSON.parse(t); if (!j || typeof j !== 'object' || (!Array.isArray(j.goals) && !Array.isArray(j.tasks) && !Array.isArray(j.projects))) throw 0; replace(j); toast('Backup restored'); } catch { toast('That file is not a valid Stride backup'); } });
   }
 }
 

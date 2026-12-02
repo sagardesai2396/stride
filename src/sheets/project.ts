@@ -5,7 +5,7 @@ import { taskEnd } from '../engine/window';
 import { parseLine, parseList, PRIORITY_LABEL } from '../engine/parse';
 import { get, mutate, uid } from '../store';
 import type { Priority, Project } from '../types';
-import { AREAS, badge, bar, chip, closeSheet, collect, esc, icon, input, nextColor, now, pct, popSheet, projColor, pushSheet, reg, regChange, render, ring, sheetFrame, textarea, toast, ui } from '../ui/core';
+import { AREAS, CAP, moreBtn, badge, bar, chip, closeSheet, collect, esc, icon, input, nextColor, now, pct, popSheet, projColor, pushSheet, reg, regChange, render, ring, sheetFrame, textarea, toast, ui } from '../ui/core';
 import { phaseMonths, TEMPLATES } from '../templates';
 import { rangeChip, rangePicker, monthGroups, monthHeader, workRow } from '../ui/work';
 
@@ -81,9 +81,9 @@ function detailSheet(sh: { id: string; d: any }): string {
   <div class="row" style="margin:2px 2px 0"><button class="link" data-a="paste-open" data-id="${p.id}">${icon('list', 14)} Paste a list</button></div>
   ${late.length ? `<div class="card banner bad"><div class="ico">${icon('warn', 18)}</div><div class="grow"><b>${late.length} item${late.length > 1 ? 's are' : ' is'} overdue</b><p>Open ${late.length > 1 ? 'them' : 'it'} to change the finish date, or finish ${late.length > 1 ? 'them' : 'it'} today.</p></div></div>` : ''}
   <p class="sect">Work to do${all.length ? ` <span class="muted" style="text-transform:none;letter-spacing:0">${all.length} item${all.length > 1 ? 's' : ''}</span>` : ''}</p>
-  ${groups.length ? groups.map(g => `<div class="card mgroup">${monthHeader(g)}${g.tasks.map(workRow).join('')}</div>`).join('') : `<div class="card flat center"><p class="muted">Nothing yet. Type your first piece of work above, with a date. Everything you add is grouped by month and planned day by day.</p></div>`}
+  ${groups.length ? groups.map(g => { const key = `mg:${p.id}:${g.month}`, cap = ui.expanded.has(key) ? Infinity : CAP.month, shown = g.tasks.slice(0, cap); return `<div class="card mgroup">${monthHeader(g)}${shown.map(workRow).join('')}${g.tasks.length > shown.length ? moreBtn(key, g.tasks.length - shown.length) : ''}</div>`; }).join('') : `<div class="card flat center"><p class="muted">Nothing yet. Type your first piece of work above, with a date. Everything you add is grouped by month and planned day by day.</p></div>`}
   <button class="btn ghost block" data-a="pd-details" aria-expanded="${!!d.details}">${d.details ? 'Hide details' : 'Details and settings'}</button>${details}`;
-  return sheetFrame(`<span class="row" style="justify-content:center;gap:8px"><i class="pdot" style="--c:${c}"></i>${esc(p.title)}</span>`, body);
+  return sheetFrame(`<span class="ptitle"><i class="pdot" style="--c:${c}"></i><span class="ell">${esc(p.title)}</span></span>`, body);
 }
 
 // ---------- paste a list ----------

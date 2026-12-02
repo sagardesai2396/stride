@@ -146,7 +146,7 @@ describe('calendar export', () => {
 
 describe('migration', () => {
   it('fills new keys from an old save without losing data', () => {
-    const old = { goals: [{ id: 'h' }], checkins: { 'h|2026-01-01': { tiny: false } }, freezes: {}, lapses: {}, reviews: [], dismissed: {}, settings: { name: 'Sam', onboarded: true } };
+    const old = { goals: [{ id: 'h', type: 'habit', title: 'Run', schedule: { kind: 'daily' }, created: '2026-01-01' }], checkins: { 'h|2026-01-01': { tiny: false } }, freezes: {}, lapses: {}, reviews: [], dismissed: {}, settings: { name: 'Sam', onboarded: true } };
     const s = normalize(old);
     expect(s.goals).toHaveLength(1); expect(s.settings.name).toBe('Sam'); expect(s.settings.dayStart).toBe('06:00');
     expect(s.projects).toEqual([]); expect(s.dayPlans).toEqual({}); expect(s.active).toBeNull(); expect(s.version).toBe(4);
