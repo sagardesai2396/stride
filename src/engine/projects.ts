@@ -1,4 +1,4 @@
-import { addDays, diffDays, weekStart } from '../dates';
+import { addDays, diffDays, monthEnd, weekStart } from '../dates';
 import type { MonthGoal, Project, State, Task } from '../types';
 
 export const taskWeight = (t: Task) => Math.max(5, t.estimate || 30);
@@ -47,9 +47,11 @@ export function health(s: State, p: Project, today: string): Health {
     }
     consistency = weeks ? (hit / weeks) * 100 : 70;
   }
-  const past = ts.filter(t => t.date && t.date < today);
+  // plan accuracy = deadlines kept (falls back to the planned day for tasks without a deadline)
+  const keyDate = (t: Task) => t.due ?? (t.dueMonth ? monthEnd(t.dueMonth + '-01') : t.date);
+  const past = ts.filter(t => { const k = keyDate(t); return k && k < today; });
   let accuracy = 70, aNeutral = true;
-  if (past.length) { aNeutral = false; accuracy = (past.filter(t => t.done && (t.doneDate ?? '9999') <= t.date!).length / past.length) * 100; }
+  if (past.length) { aNeutral = false; accuracy = (past.filter(t => t.done && (t.doneDate ?? '9999') <= keyDate(t)!).length / past.length) * 100; }
 
   const sum = (from: string, to: string) => doneTs.filter(t => t.doneDate! >= from && t.doneDate! <= to).reduce((n, t) => n + taskWeight(t), 0);
   const last = sum(addDays(today, -6), today), prev = sum(addDays(today, -13), addDays(today, -7));

@@ -178,3 +178,19 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--primary);outline
 .summary{display:flex;align-items:center;gap:14px}.summary p{color:var(--muted);font-size:14px}
 .iconbtn.add{background:var(--primary);color:#fff;margin-right:4px}.iconbtn.add:active{background:var(--primary);filter:brightness(.9)}
 .inl{display:inline-block;vertical-align:-2px}.inl svg{display:inline}
+
+/* work list, add bar, priority */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pr{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--muted)}.pr.must{color:var(--bad-ink)}.pr.should{color:var(--warn-ink)}.pr.could{color:var(--muted)}
+.tag.bad{background:var(--bad-bg);color:var(--bad-ink)}
+.work .plan{display:inline-flex;align-items:center;gap:4px;color:var(--link);font-weight:600}
+.mgroup{padding-top:12px}.mhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.mhead b{font-size:16px}
+.addbar input{margin:0;min-height:50px;font-size:17px}
+.addbar .chip{display:inline-flex;align-items:center;gap:6px}
+.seg.prio{display:inline-flex;min-width:0}.seg.prio button{padding:6px 11px;min-height:34px}.seg.prio button.on.must{background:var(--bad-bg);color:var(--bad-ink)}.seg.prio button.on.should{background:var(--warn-bg);color:var(--warn-ink)}.seg.prio button.on.could{background:var(--card);color:var(--ink)}
+.pick{margin-top:10px;padding-top:10px;border-top:1px solid var(--line2)}
+.star{display:inline-flex;vertical-align:-2px;color:var(--warn);margin-right:4px}
+.catch{border-left:4px solid var(--warn)}
+.nextup{background:var(--soft);border-color:transparent;box-shadow:none}
+.dayhead .seg button{white-space:nowrap}
+code{font-size:13px;background:var(--idle-bg);padding:1px 5px;border-radius:5px}

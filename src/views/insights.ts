@@ -9,6 +9,7 @@ import { get } from '../store';
 import { backupAge } from '../sheets/prefs';
 import { reviewMonthKey, reviewWeekKey } from '../sheets/review';
 import { activeProjects, badge, esc, icon, now, pct, projColor, ring, AREAS } from '../ui/core';
+import { energyStrip } from './today';
 
 function heatmap(): string {
   const t = now(), start = addDays(weekStart(t), -7 * 11); let cells = '';
@@ -36,6 +37,7 @@ export function viewInsights(): string {
   <div class="card"><div class="row gap">${ring(taskPct, 70, 8, pct(taskPct))}<div class="grow"><b>This week</b><p class="sub">${sum.done}/${sum.planned} tasks · ${fmtDur(sum.doneMin)} finished · ${fmtDur(sum.focusMin)} focused</p><p class="sub">Habits ${pct(hr.pct)} · ${ps.filter(p => health(s, p, t).status === 'on_track').length}/${ps.length} projects on track</p></div></div></div>
   <div class="card insight" style="display:flex;gap:10px;align-items:flex-start"><span style="color:var(--link);margin-top:2px">${icon('bolt', 18)}</span><span>${esc(coach(s, t))}</span></div>
   <div class="row gap" style="margin:10px 0"><button class="btn ${wrDone ? 'ghost' : ''} grow" data-a="open-review" data-week="${wk}">${wrDone ? 'Edit' : 'Do'} weekly review</button><button class="btn ${mrDone ? 'ghost' : 'soft'} grow" data-a="open-mreview" data-month="${mk}">${mrDone ? 'Edit' : 'Do'} monthly review</button></div>
+  ${energyStrip()}
   ${ps.length ? `<p class="sect">Project health</p><div class="card">${ps.map(p => { const h = health(s, p, t); return `<button class="row" style="width:100%;padding:8px 0" data-a="open-project" data-id="${p.id}"><i class="pdot" style="--c:${projColor(p.color)}"></i><span class="grow ell">${esc(p.title)}</span><span class="score">${h.status === 'not_started' ? '–' : h.score}</span>${badge(h.status, h.label)}</button>`; }).join('')}</div>` : ''}
   <p class="sect">Last 12 weeks</p><div class="card">${heatmap()}</div>
   ${areas.length ? `<p class="sect">Life balance · last 30 days</p><div class="card">${areas.map(a => `<div class="hbar"><span>${esc(a)}</span><div class="bar"><i style="width:${(bal[a] / balMax) * 100}%"></i></div><span class="right muted small">${fmtDur(bal[a])}</span></div>`).join('')}<p class="hint" style="margin-top:6px">Time on finished tasks (and 15 min per habit check-in). Is it where you want your life to go?</p></div>` : ''}

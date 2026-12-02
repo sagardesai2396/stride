@@ -163,7 +163,7 @@ describe('migration', () => {
     const old = { goals: [{ id: 'h' }], checkins: { 'h|2026-01-01': { tiny: false } }, freezes: {}, lapses: {}, reviews: [], dismissed: {}, settings: { name: 'Sam', onboarded: true } };
     const s = normalize(old);
     expect(s.goals).toHaveLength(1); expect(s.settings.name).toBe('Sam'); expect(s.settings.dayStart).toBe('06:00');
-    expect(s.projects).toEqual([]); expect(s.dayPlans).toEqual({}); expect(s.active).toBeNull(); expect(s.version).toBe(2);
+    expect(s.projects).toEqual([]); expect(s.dayPlans).toEqual({}); expect(s.active).toBeNull(); expect(s.version).toBe(3);
   });
   it('survives null and garbage', () => { expect(normalize(null).tasks).toEqual([]); expect(normalize({ tasks: 'x' }).tasks).toEqual([]); });
 });

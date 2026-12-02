@@ -3,7 +3,7 @@ import { download } from '../ics';
 import { get, mutate, replace } from '../store';
 import { emptyState } from '../types';
 import { activeProjects, closeSheet, esc, icon, input, now, pushSheet, reg, regChange, render, sheetFrame, toast, toggle, ui } from '../ui/core';
-import { diffDays, keyOf } from '../dates';
+import { diffDays, DOW_NAMES, keyOf } from '../dates';
 
 const pref = (k: 'showCompleted' | 'nudges') => get().settings[k] !== false;
 export const backupAge = (): number | null => { const b = get().settings.lastBackup; return b ? diffDays(now(), b) : null; };
@@ -15,6 +15,7 @@ function prefsSheet(): string {
     <div class="grow-row"><span>Your name</span><input data-change="pref-name" value="${esc(s.settings.name)}" placeholder="Optional" autocomplete="given-name" style="width:160px;text-align:right"/></div>
     <div class="grow-row"><span>Day starts</span><input type="time" data-change="pref-dayStart" value="${esc(s.settings.dayStart)}" style="width:160px"/></div>
     <div class="grow-row"><span>Day ends</span><input type="time" data-change="pref-dayEnd" value="${esc(s.settings.dayEnd)}" style="width:160px"/></div>
+    <div class="grow-row col"><span>Work days <small class="muted">(when Stride plans work)</small></span><div class="chips" style="margin:0">${DOW_NAMES.map((n, i) => `<button type="button" class="chip ${s.settings.workDays.includes(i) ? 'on' : ''}" data-a="pref-wd" data-v="${i}">${n}</button>`).join('')}</div></div>
     <div class="grow-row col"><span>Planned work per day <small class="muted">(weekly capacity)</small></span><div class="seg">${[180, 240, 360, 480].map(m => `<button type="button" class="${s.settings.dailyBudget === m ? 'on' : ''}" data-a="pref-budget" data-v="${m}">${m / 60}h</button>`).join('')}</div></div>
   </div>
   <div class="group"><button class="grow-row tap" data-a="open-routine"><span class="row" style="gap:12px">${icon('moon', 20)}<span><b style="font-weight:600">Daily routine</b><br><small class="muted">Sleep, meals, deep-work windows</small></span></span><span class="muted">${icon('chev', 18)}</span></button></div>
@@ -44,6 +45,7 @@ reg({
   'open-prefs': () => { ui.sheet = { kind: 'prefs' }; ui.sheetStack = []; render(); },
   'open-science': () => pushSheet({ kind: 'science' }),
   'pref': el => { const key = el.dataset.pref as 'showCompleted' | 'nudges'; mutate(x => { x.settings[key] = x.settings[key] === false; }); },
+  'pref-wd': el => { const n = Number(el.dataset.v), cur = get().settings.workDays; const next = cur.includes(n) ? cur.filter(x => x !== n) : [...cur, n].sort(); if (!next.length) return toast('Keep at least one work day'); mutate(x => { x.settings.workDays = next; }); },
   'pref-budget': el => { mutate(x => { x.settings.dailyBudget = Number(el.dataset.v); }); },
   'unarchive-project': el => { mutate(s => { s.projects.find(p => p.id === el.dataset.id)!.archived = false; }); },
   'export': () => { exportBackup(); toast('Backup saved to your Files / Downloads'); },

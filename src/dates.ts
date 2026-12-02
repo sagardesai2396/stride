@@ -23,3 +23,7 @@ export const fmtMonth = (k: string) => parse(monthStart(k)).toLocaleDateString(u
 export const fmtDay = (k: string) => parse(k).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 export const fmtWeekday = (k: string) => parse(k).toLocaleDateString(undefined, { weekday: 'long' });
 export const monthsBetween = (a: string, b: string) => { const x = parse(a), y = parse(b); return (y.getFullYear() - x.getFullYear()) * 12 + (y.getMonth() - x.getMonth()); };
+export const monthEnd = (k: string) => addDays(addMonths(monthStart(k), 1), -1);
+export const isValidYMD = (y: number, m: number, d: number) => { const dt = new Date(y, m - 1, d, 12); return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d; };
+export const MONTH_NAMES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+export const fmtMonthShort = (ym: string) => parse(ym + '-01').toLocaleDateString(undefined, { month: 'short', year: 'numeric' });

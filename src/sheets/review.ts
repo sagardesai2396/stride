@@ -2,7 +2,8 @@ import { addDays, dow, fmtDay, fmtMonth, monthOf, addMonths, monthStart, weekSta
 import { weekRate } from '../engine/insights';
 import { coach } from '../engine/coach';
 import { weekSummary, tasksInWeek } from '../engine/planning';
-import { goalProgress, goalsOf, health, projectProgress } from '../engine/projects';
+import { taskMonth } from '../engine/autoplan';
+import { health, progressOf, projectProgress } from '../engine/projects';
 import { fmtDur } from '../engine/schedule';
 import { get, mutate } from '../store';
 import { badge, bar, closeSheet, collect, esc, icon, input, now, pct, projColor, reg, render, ring, sheetFrame, toast, ui, activeProjects } from '../ui/core';
@@ -29,9 +30,12 @@ function weekSheet(sh: { week: string; d: any }): string {
 }
 function monthSheet(sh: { month: string; d: any }): string {
   const s = get(), m = sh.month;
-  const rows = activeProjects().map(p => { const h = health(s, p, now()), gs = goalsOf(s, p.id, m); return `<div class="card"><div class="row"><i class="pdot" style="--c:${projColor(p.color)}"></i><b class="grow ell">${esc(p.title)}</b>${badge(h.status, h.label)}</div>${bar(projectProgress(s, p) ?? 0, { color: projColor(p.color), tick: h.expected })}
-    ${gs.map(g => { const gp = goalProgress(s, g); return `<p class="sub">${gp != null && gp >= 1 ? icon('check', 14) : '○'} ${esc(g.title)} · ${gp == null ? 'no tasks' : pct(gp)}</p>`; }).join('') || '<p class="sub">No goals set for this month.</p>'}</div>`; }).join('');
-  return sheetFrame('Monthly review', `<p class="muted center">${fmtMonth(monthStart(m + '-01'))}</p>${rows || '<p class="muted center">No active projects.</p>'}
+  const rows = activeProjects().map(p => {
+    const ts = s.tasks.filter(t => t.projectId === p.id && !t.dropped && taskMonth(s, t) === m); if (!ts.length) return '';
+    const h = health(s, p, now()), pr = progressOf(ts) ?? 0, open = ts.filter(t => !t.done);
+    return `<div class="card"><div class="row"><i class="pdot" style="--c:${projColor(p.color)}"></i><b class="grow ell">${esc(p.title)}</b>${badge(h.status, h.label)}</div>${bar(pr, { color: projColor(p.color) })}<p class="sub">${ts.length - open.length} of ${ts.length} due this month finished · ${pct(pr)}</p>${open.slice(0, 4).map(t => `<p class="sub">○ ${esc(t.title)}</p>`).join('')}${open.length > 4 ? `<p class="sub">+${open.length - 4} more open</p>` : ''}</div>`;
+  }).join('');
+  return sheetFrame('Monthly review', `<p class="muted center">${fmtMonth(monthStart(m + '-01'))}</p>${rows || '<p class="muted center">Nothing was due this month.</p>'}
   <label class="field">Biggest win this month${input('win', sh.d.win, 'What are you proudest of?')}</label>
   <label class="field">What did you learn?${input('lesson', sh.d.lesson, 'What would you do differently?')}</label>
   <label class="field">Focus for next month${input('focus', sh.d.focus, 'One to three outcomes')}</label>`,

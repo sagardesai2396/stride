@@ -39,6 +39,7 @@ function renderApp() {
   root().innerHTML = `<main class="page" ${sh ? 'inert' : ''}>${main}</main><nav class="tabbar" aria-label="Main" ${sh ? 'inert' : ''}>${TABS.map(([id, ic, lb]) => `<button class="${ui.tab === id ? 'on' : ''}" data-a="tab" data-v="${id}" ${ui.tab === id ? 'aria-current="page"' : ''}>${icon(ic, 24)}${lb}</button>`).join('')}</nav>${sheetHtml.replace('class="sheet-wrap ', 'class="sheet-wrap ')}`;
   const nb = document.querySelector('.sheet-body'); if (nb) nb.scrollTop = sb; else window.scrollTo(0, wy);
   keepTimelineScroll();
+  if (ui.refocus) { const el = document.querySelector<HTMLElement>(ui.refocus); ui.refocus = ''; if (el) { el.focus(); if (el instanceof HTMLInputElement) { const n = el.value.length; try { el.setSelectionRange(n, n); } catch { /* not supported */ } } } }
 }
 
 function onClick(e: Event) {
@@ -75,7 +76,7 @@ export function init() {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && ui.sheet) { closeSheet(); return; }
     const t = e.target as HTMLElement;
-    if (e.key === 'Enter' && t.matches('.sheet input[data-field="title"]')) { e.preventDefault(); (document.querySelector('.sheet [data-a="t-save"], .sheet [data-a="p-save"], .sheet [data-a="h-create"], .sheet [data-a="g-save"]') as HTMLElement | null)?.click(); }
+    if (e.key === 'Enter' && t.matches('.sheet input[data-field="title"]')) { e.preventDefault(); (document.querySelector('.sheet [data-a="t-save"], .sheet [data-a="p-save"], .sheet [data-a="h-create"], .sheet [data-a="wl-add"]') as HTMLElement | null)?.click(); }
   });
   initTimeline();
   setInterval(tickTimer, 1000);

@@ -13,8 +13,8 @@ export { icon };
 export type Tab = 'today' | 'plan' | 'projects' | 'habits' | 'insights';
 export type Sheet = { kind: string; [k: string]: any };
 export const ui = {
-  tab: 'today' as Tab, planMode: 'week' as 'month' | 'week' | 'day', planDate: '' as string, dayView: 'timeline' as 'timeline' | 'list',
-  sheet: null as Sheet | null, tlScroll: -1, sheetStack: [] as Sheet[],
+  tab: 'today' as Tab, planMode: 'week' as 'month' | 'week' | 'day', planDate: '' as string, dayView: 'list' as 'timeline' | 'list',
+  sheet: null as Sheet | null, tlScroll: -1, sheetStack: [] as Sheet[], refocus: '',
 };
 export const AREAS = ['Business', 'Health', 'Study', 'Personal', 'Money', 'Family'];
 export const AREA_ICON: Record<string, string> = { Business: 'flag', Health: 'heart', Study: 'book', Personal: 'star', Money: 'coin', Family: 'heart' };
@@ -61,7 +61,10 @@ export const chip = (label: string, on: boolean, attrs: string, color?: string) 
 
 const STATUS_ICON: Record<Status, string> = { complete: 'check', on_track: 'check', at_risk: 'warn', behind: 'flag', not_started: 'clock', paused: 'clock' };
 export const badge = (status: Status, label: string) => `<span class="badge ${status}">${icon(STATUS_ICON[status], 14)}${esc(label)}</span>`;
-export const prioTag = (p: string) => (p === 'must' ? '<span class="tag must">Must</span>' : p === 'should' ? '<span class="tag should">Should</span>' : '<span class="tag">Could</span>');
+export const PRIO_LABEL: Record<string, string> = { must: 'High', should: 'Medium', could: 'Low' };
+export const prioTag = (p: string) => `<span class="tag ${p}">${PRIO_LABEL[p] ?? p}</span>`;
+/** Small flag + word showing priority; used in work lists. */
+export const prioFlag = (p: string) => `<span class="pr ${p}">${icon('flag', 12)}${PRIO_LABEL[p] ?? p}</span>`;
 
 export function sheetFrame(title: string, body: string, footer = '', o: { left?: string; right?: string; short?: boolean } = {}) {
   const left = o.left ?? (ui.sheetStack.length ? `<button class="link" data-a="sheet-back">${icon('left', 18)}</button>` : '<span></span>');

@@ -1,4 +1,4 @@
-import { addDays, weekStart } from '../dates';
+import { addDays, dow, weekStart } from '../dates';
 import type { State, Task } from '../types';
 import { dayItems, taskDur, toMin } from './schedule';
 
@@ -19,11 +19,16 @@ export function freeMinutes(s: State, date: string): number {
   if (to > cur) total += to - cur;
   return total;
 }
+/** Minutes of planned work a day can hold: 0 on days off, otherwise the smaller of your daily budget and free focus time. */
+export function dayCapacity(s: State, date: string): number {
+  if (!s.settings.workDays.includes(dow(date))) return 0;
+  return Math.min(s.settings.dailyBudget, Math.round(freeMinutes(s, date) * s.settings.focusFactor));
+}
 export interface WeekLoad { available: number; planned: number; remaining: number; ratio: number; overloaded: boolean; days: { date: string; planned: number; available: number }[] }
 export function weekCapacity(s: State, week: string): WeekLoad {
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(week, i);
-    return { date, planned: tasksOn(s, date).reduce((n, t) => n + (t.estimate || 30), 0), available: Math.min(s.settings.dailyBudget, Math.round(freeMinutes(s, date) * s.settings.focusFactor)) };
+    return { date, planned: tasksOn(s, date).reduce((n, t) => n + (t.estimate || 30), 0), available: dayCapacity(s, date) };
   });
   const loose = live(s).filter(t => !t.date && t.weekOf === week).reduce((n, t) => n + (t.estimate || 30), 0);
   const available = days.reduce((n, d) => n + d.available, 0), planned = days.reduce((n, d) => n + d.planned, 0) + loose;
