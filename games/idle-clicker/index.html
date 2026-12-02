@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#14213d" />
+  <title>Coin Tycoon - Idle Clicker</title>
+  <!-- Portal SDK <script> tag goes here when submitting (Poki / CrazyGames provide the snippet). -->
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div class="coins">
+        <span class="label">Coins</span>
+        <b id="coins">0</b>
+        <small id="cps">0 / sec</small>
+      </div>
+      <div id="stars-box" class="stars" hidden>⭐ <b id="stars">0</b><small id="stars-bonus"></small></div>
+    </header>
+
+    <div class="tap-wrap" id="tap-wrap">
+      <button id="tap" class="tap" aria-label="Tap to earn coins">
+        <span class="coin">🪙</span>
+        <small id="tap-power">+1 per tap</small>
+      </button>
+    </div>
+
+    <div class="row">
+      <button id="boost" class="btn primary">2x coins 60s (watch ad)</button>
+      <button id="prestige" class="btn" hidden>Prestige</button>
+    </div>
+
+    <section id="upgrades" class="upgrades" aria-label="Upgrades"></section>
+    <p class="hint">Tap the coin, buy upgrades, earn while you are away.</p>
+
+    <div id="modal" class="modal" hidden>
+      <div class="modal-card">
+        <h2 id="modal-title"></h2>
+        <p id="modal-body"></p>
+        <div id="modal-actions" class="modal-actions"></div>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
