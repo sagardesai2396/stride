@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#1b1b2f" />
+  <title>Merge 2048</title>
+  <!-- Portal SDK <script> tag goes here when submitting (Poki / CrazyGames provide the snippet). -->
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <h1>Merge 2048</h1>
+      <div class="scores">
+        <div class="score"><span>Score</span><b id="score">0</b></div>
+        <div class="score"><span>Best</span><b id="best">0</b></div>
+      </div>
+    </header>
+
+    <div class="board-wrap">
+      <div id="board" class="board" aria-label="Game board"></div>
+      <div id="overlay" class="overlay" hidden>
+        <h2 id="overlay-title">Game over</h2>
+        <p id="overlay-score"></p>
+        <button id="again" class="btn primary">Play again</button>
+        <button id="overlay-undo" class="btn">Undo last move (watch ad)</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="undo" class="btn">Undo (watch ad)</button>
+      <button id="restart" class="btn">New game</button>
+    </div>
+    <p class="hint">Swipe or use arrow keys. Merge equal tiles to reach 2048.</p>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
