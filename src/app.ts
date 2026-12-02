@@ -3,6 +3,8 @@ import { get, mutate, replace } from './store';
 import { icon } from './icons';
 import { CH, H, closeSheet, collect, esc, flags, now, popSheet, render as _r, setRender, toast, ui, type Tab } from './ui/core';
 import { initTimeline, keepTimelineScroll, wasDragging } from './ui/timeline';
+import { initSortable } from './ui/sortable';
+import { setRanks } from './actions';
 import { taskSheets } from './sheets/task';
 import { projectSheets } from './sheets/project';
 import { routineSheets } from './sheets/routine';
@@ -79,6 +81,7 @@ export function init() {
     if (e.key === 'Enter' && t.matches('.sheet input[data-field="title"]')) { e.preventDefault(); (document.querySelector('.sheet [data-a="t-save"], .sheet [data-a="p-save"], .sheet [data-a="h-create"], .sheet [data-a="wl-add"]') as HTMLElement | null)?.click(); }
   });
   initTimeline();
+  initSortable((_group, ids) => setRanks(ids));
   setInterval(tickTimer, 1000);
 }
 export const render = renderApp;

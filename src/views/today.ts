@@ -1,6 +1,6 @@
 import { addDays, daysInMonth, dow, fmtDay, fmtWeekday, monthOf, parse, weekStart } from '../dates';
-import { runAutoFit, logEnergy, extendDue, finishToday, dropTask, startNow } from '../actions';
-import { activeOn, byUrgency, dayCommitments, nextUp, taskEnd, taskStart } from '../engine/window';
+import { runAutoFit, logEnergy, extendDue, finishToday, dropTask, startNow, setPriority, setRanks, clearRanks } from '../actions';
+import { activeOn, byToday, dayCommitments, hasManualOrder, nextUp, taskEnd, taskStart } from '../engine/window';
 import { dayScore } from '../engine/analytics';
 import { tasksOn } from '../engine/planning';
 import { fmtDur } from '../engine/schedule';
@@ -48,7 +48,7 @@ function prompts(): string {
 
 /** What to do on a date, split by urgency: overdue, finish today, in progress (plus anything already done). */
 function sections(date: string) {
-  const s = get(), today = now(), items = activeOn(s, date, today), open = items.filter(t => !t.done), by = byUrgency(s);
+  const s = get(), today = now(), items = activeOn(s, date, today), open = items.filter(t => !t.done), by = byToday(s);
   const overdue = open.filter(t => taskEnd(s, t) < date).sort(by);
   const dueToday = open.filter(t => taskEnd(s, t) === date && !overdue.includes(t)).sort(by);
   const going = open.filter(t => !overdue.includes(t) && !dueToday.includes(t)).sort(by);
@@ -62,9 +62,14 @@ export function todoList(date: string): string {
   const s = get(), sec = sections(date), showDone = s.settings.showCompleted !== false;
   if (!sec.open.length && !sec.done.length) return '<p class="muted center" style="padding:16px 0">Nothing to do on this day.</p>';
   const order = [...sec.overdue, ...sec.dueToday, ...sec.going], star = new Set(order.length > 3 ? order.slice(0, 3).map(t => t.id) : []);
-  const block = (title: string, tone: string, ts: typeof sec.open, withActions = false) => ts.length ? `<div class="sec-h ${tone}" style="margin-top:12px"><b>${title}</b><span class="muted small">${ts.length}</span></div>${ts.map(t => taskRow(t, { star: star.has(t.id) }) + (withActions ? odActions(t) : '')).join('')}` : '';
-  return `${star.size ? '<p class="hint" style="margin:0">Start with the starred items.</p>' : ''}
-    ${block('Overdue', 'bad', sec.overdue, true)}${block(date === now() ? 'Finish today' : 'Due this day', 'warn', sec.dueToday)}${block('In progress', '', sec.going)}
+  const block = (key: string, title: string, tone: string, ts: typeof sec.open, withActions = false) => {
+    if (!ts.length) return '';
+    const manual = hasManualOrder(ts), sortable = ts.length > 1;
+    return `<div class="sec-h ${tone}" style="margin-top:12px"><b>${title}</b><span class="muted small">${manual ? `<button class="link" data-a="sort-auto" data-ids="${ts.map(t => t.id).join(',')}">Sort by priority</button> · ` : ''}${ts.length}</span></div>
+      <div data-sort-group="${key}">${ts.map(t => taskRow(t, { star: star.has(t.id), edit: true, sort: sortable, extra: withActions ? odActions(t) : '' })).join('')}</div>`;
+  };
+  return `${star.size ? `<p class="hint" style="margin:0">Start with the starred items.${sec.open.length > 1 ? ' Drag ⋮⋮ to change the order.' : ''}</p>` : ''}
+    ${block('overdue', 'Overdue', 'bad', sec.overdue, true)}${block('today', date === now() ? 'Finish today' : 'Due this day', 'warn', sec.dueToday)}${block('going', 'In progress', '', sec.going)}
     ${showDone && sec.done.length ? `<div class="sec-h" style="margin-top:12px"><b>Done</b><span class="muted small">${sec.done.length}</span></div>${sec.done.map(t => taskRow(t)).join('')}` : ''}`;
 }
 
@@ -114,10 +119,13 @@ reg({
   'day-ics': el => { const r = dayICS(get(), el.dataset.date!); if (!r.count) return toast('No timed tasks to export yet'); download(`stride-${el.dataset.date}.ics`, 'text/calendar', r.text); toast(`${r.count} events exported. Open the file to add them to Calendar.`); },
   'energy': el => { logEnergy(Number(el.dataset.v)); toast('Logged. Thanks.'); },
   'start-early': el => { startNow(el.dataset.id!); toast('Started. It is on your list now.'); },
+  'prio-open': el => { ui.prioOpen = ui.prioOpen === el.dataset.id ? '' : el.dataset.id!; render(); },
+  'prio-set': el => { ui.prioOpen = ''; const id = el.dataset.id!, v = el.dataset.v as 'must' | 'should' | 'could'; setPriority(id, v); toast(`Priority: ${({ must: 'High', should: 'Medium', could: 'Low' })[v]}`); },
+  'sort-auto': el => { clearRanks(String(el.dataset.ids).split(',')); toast('Sorted by finish date, then priority'); },
   'od-today': el => { finishToday(el.dataset.id!); toast('Due today. You can do this.'); },
   'od-ext': el => { extendDue(el.dataset.id!, Number(el.dataset.v)); toast(`Finish date moved by ${el.dataset.v === '7' ? 'a week' : 'a day'}`); },
   'od-drop': el => { dropTask(el.dataset.id!); },
   'plan-tomorrow': () => { ui.tab = 'plan'; ui.planMode = 'day'; ui.planDate = addDays(now(), 1); render(); },
   'dismiss': el => { mutate(x => { x.dismissed[el.dataset.id!] = true; }); },
 });
-export { fmtWeekday, parse, proj, projColor };
+export { fmtWeekday, parse, proj, projColor, setRanks };

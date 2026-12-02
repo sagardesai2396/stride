@@ -34,6 +34,7 @@ export interface MonthGoal { id: string; projectId: string; month: string; title
 export interface Task {
   id: string; title: string; projectId?: string; goalId?: string; priority: Priority;
   estimate: number;               // minutes planned
+  rank?: number;                  // your own position inside its Today group (set by dragging)
   from?: string;                  // start date: the task shows on Today from this day until it is done
   due?: string;                   // end date (finish by)
   dueMonth?: string;              // 'YYYY-MM' when only the end month is known

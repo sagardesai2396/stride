@@ -14,7 +14,7 @@ export type Tab = 'today' | 'plan' | 'projects' | 'habits' | 'insights';
 export type Sheet = { kind: string; [k: string]: any };
 export const ui = {
   tab: 'today' as Tab, planMode: 'week' as 'month' | 'week' | 'day', planDate: '' as string, dayView: 'list' as 'timeline' | 'list',
-  sheet: null as Sheet | null, tlScroll: -1, sheetStack: [] as Sheet[], refocus: '',
+  sheet: null as Sheet | null, tlScroll: -1, sheetStack: [] as Sheet[], refocus: '', prioOpen: '',
 };
 export const AREAS = ['Business', 'Health', 'Study', 'Personal', 'Money', 'Family'];
 export const AREA_ICON: Record<string, string> = { Business: 'flag', Health: 'heart', Study: 'book', Personal: 'star', Money: 'coin', Family: 'heart' };
@@ -65,6 +65,8 @@ export const PRIO_LABEL: Record<string, string> = { must: 'High', should: 'Mediu
 export const prioTag = (p: string) => `<span class="tag ${p}">${PRIO_LABEL[p] ?? p}</span>`;
 /** Small flag + word showing priority; used in work lists. */
 export const prioFlag = (p: string) => `<span class="pr ${p}">${icon('flag', 12)}${PRIO_LABEL[p] ?? p}</span>`;
+/** Tappable priority flag: opens the High / Medium / Low switch under the row. */
+export const prioButton = (id: string, p: string, open: boolean) => `<button type="button" class="pr pbtn ${p} ${open ? 'open' : ''}" data-a="prio-open" data-id="${id}" aria-expanded="${open}" aria-label="Priority: ${PRIO_LABEL[p] ?? p}. Tap to change">${icon('flag', 12)}${PRIO_LABEL[p] ?? p}</button>`;
 
 export function sheetFrame(title: string, body: string, footer = '', o: { left?: string; right?: string; short?: boolean } = {}) {
   const left = o.left ?? (ui.sheetStack.length ? `<button class="link" data-a="sheet-back">${icon('left', 18)}</button>` : '<span></span>');

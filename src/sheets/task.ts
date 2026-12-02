@@ -93,7 +93,8 @@ function saveDraft(id?: string): boolean {
   const endKey = due ?? (dueMonth ? monthEnd(dueMonth + '-01') : null);
   if (endKey && from > endKey) { toast('The start date is after the finish date'); return false; }
   const pinned = d.more && d.start ? (d.date || now()) : undefined;
-  const patch: Partial<Task> = { title: d.title.trim(), projectId: d.projectId || undefined, priority: d.priority, estimate: est, from, due, dueMonth, date: pinned, start: d.more && d.start ? d.start : undefined, duration: d.more && d.start ? dur ?? est : undefined, notes: d.notes || undefined };
+  const old = id ? findTask(id) : undefined, endChanged = !!old && (old.due !== due || old.dueMonth !== dueMonth);
+  const patch: Partial<Task> = { title: d.title.trim(), projectId: d.projectId || undefined, priority: d.priority, estimate: est, from, due, dueMonth, date: pinned, start: d.more && d.start ? d.start : undefined, duration: d.more && d.start ? dur ?? est : undefined, notes: d.notes || undefined, ...(endChanged ? { rank: undefined } : {}) };
   if (id) updateTask(id, patch); else addTask({ title: patch.title!, ...patch });
   const warn = pinned && d.start ? conflictsWith(id, d) : '';
   toast(warn ? `Saved. Heads up: overlaps with ${warn}` : id ? 'Task updated' : 'Task added');

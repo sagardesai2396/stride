@@ -60,6 +60,16 @@ export const byUrgency = (s: State) => (a: Task, b: Task) => {
   return ea < eb ? -1 : ea > eb ? 1 : RANK[a.priority] - RANK[b.priority] || (b.estimate || 0) - (a.estimate || 0);
 };
 
+/** Order on Today: tasks you arranged by hand first (by rank), then the rest by urgency. Consistent for any mix of ranked and unranked tasks. */
+export const byToday = (s: State) => {
+  const u = byUrgency(s);
+  return (a: Task, b: Task) => (a.rank ?? Infinity) === (b.rank ?? Infinity) ? u(a, b) : (a.rank ?? Infinity) < (b.rank ?? Infinity) ? -1 : 1;
+};
+/** Rank updates for a group the user just ordered: position 1..n. */
+export const applyRanks = (ids: string[]): Record<string, number> => Object.fromEntries(ids.map((id, i) => [id, i + 1]));
+/** Does any task in the group carry a hand-made order? */
+export const hasManualOrder = (ts: Task[]) => ts.some(t => t.rank != null);
+
 function workDaysIn(s: State, from: string, to: string): number {
   let n = 0; for (let d = from, i = 0; d <= to && i < 800; d = addDays(d, 1), i++) if (s.settings.workDays.includes(dow(d))) n++;
   return n;

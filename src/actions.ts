@@ -1,6 +1,6 @@
 import { addDays, today } from './dates';
 import { autoFit, taskDur } from './engine/schedule';
-import { DEFAULT_ESTIMATE, taskEnd } from './engine/window';
+import { applyRanks, DEFAULT_ESTIMATE, taskEnd } from './engine/window';
 import type { Parsed } from './engine/parse';
 import { bestHours } from './engine/analytics';
 import { projectProgress } from './engine/projects';
@@ -68,13 +68,20 @@ export function addWork(projectId: string, items: (Pick<Parsed, 'title' | 'prior
 /** Make it due today (for overdue work you are going to finish now). */
 export function finishToday(id: string) {
   const t = findTask(id); if (!t) return;
-  updateTask(id, { due: today(), dueMonth: undefined, from: t.from && t.from > today() ? today() : t.from });
+  updateTask(id, { due: today(), dueMonth: undefined, rank: undefined, from: t.from && t.from > today() ? today() : t.from });
 }
 /** Push the end date later by some days (counted from today when it is already overdue). */
 export function extendDue(id: string, days: number) {
   const t = findTask(id); if (!t) return;
   const base = taskEnd(get(), t), from = base < today() ? today() : base;
-  updateTask(id, { due: addDays(from, days), dueMonth: undefined, rolled: (t.rolled ?? 0) + 1 });
+  updateTask(id, { due: addDays(from, days), dueMonth: undefined, rank: undefined, rolled: (t.rolled ?? 0) + 1 });
 }
 /** Bring a task that has not started yet forward so it shows on Today now. */
 export function startNow(id: string) { updateTask(id, { from: today() }); }
+
+// ---------- priority and manual order on Today ----------
+export function setPriority(id: string, p: Priority) { updateTask(id, { priority: p }); }
+/** Save the order of one Today group (ids top to bottom). */
+export function setRanks(ids: string[]) { const r = applyRanks(ids); mutate(s => { for (const t of s.tasks) if (r[t.id] != null) t.rank = r[t.id]; }); }
+/** Back to automatic order (nearest finish date, then priority) for these tasks. */
+export function clearRanks(ids: string[]) { const set = new Set(ids); mutate(s => { for (const t of s.tasks) if (set.has(t.id)) delete t.rank; }); }
