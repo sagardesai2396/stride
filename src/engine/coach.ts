@@ -11,7 +11,7 @@ export function coachLine(s: State, today: string): string {
   const live = s.projects.filter(p => !p.archived && p.status === 'active');
   const behind = live.map(p => ({ p, h: health(s, p, today) })).find(x => x.h.status === 'behind');
   if (behind) return `${behind.p.title} is behind. Pick one task today that moves it forward and put it in your top 3.`;
-  const cap = weekCapacity(s, weekStart(today));
+  const cap = weekCapacity(s, weekStart(today), today);
   if (cap.overloaded) return `This week is overloaded by ${fmtDur(cap.planned - cap.available)}. Move or cut something now, because overloaded plans fail quietly.`;
   const er = estimateRatio(s);
   if (er && er.ratio > 1.2) return `Your tasks take ${er.ratio}× longer than you plan. Add ${Math.round((er.ratio - 1) * 100)}% to new estimates.`;

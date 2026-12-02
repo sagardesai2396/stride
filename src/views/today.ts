@@ -1,8 +1,8 @@
 import { addDays, daysInMonth, dow, fmtDay, fmtWeekday, monthOf, parse, weekStart } from '../dates';
-import { runAutoFit, logEnergy, replan, startEarly } from '../actions';
-import { effectiveDue } from '../engine/autoplan';
+import { runAutoFit, logEnergy, extendDue, finishToday, dropTask, startNow } from '../actions';
+import { activeOn, byUrgency, dayCommitments, nextUp, taskEnd, taskStart } from '../engine/window';
 import { dayScore } from '../engine/analytics';
-import { backlog, rollovers, tasksOn } from '../engine/planning';
+import { tasksOn } from '../engine/planning';
 import { fmtDur } from '../engine/schedule';
 import { habitStats } from '../engine/streaks';
 import { download, dayICS } from '../ics';
@@ -46,38 +46,42 @@ function prompts(): string {
   return list.slice(0, 1).join('');
 }
 
-const PR = { must: 0, should: 1, could: 2 } as const;
-/** Today's work, most important first: priority, then the nearest deadline. */
-function todoOrder(s: ReturnType<typeof get>, ts: ReturnType<typeof tasksOn>) {
-  return [...ts].sort((a, b) => Number(a.done) - Number(b.done) || PR[a.priority] - PR[b.priority] || ((effectiveDue(s, a) ?? '9') < (effectiveDue(s, b) ?? '9') ? -1 : (effectiveDue(s, a) ?? '9') > (effectiveDue(s, b) ?? '9') ? 1 : 0));
+/** What to do on a date, split by urgency: overdue, finish today, in progress (plus anything already done). */
+function sections(date: string) {
+  const s = get(), today = now(), items = activeOn(s, date, today), open = items.filter(t => !t.done), by = byUrgency(s);
+  const overdue = open.filter(t => taskEnd(s, t) < date).sort(by);
+  const dueToday = open.filter(t => taskEnd(s, t) === date && !overdue.includes(t)).sort(by);
+  const going = open.filter(t => !overdue.includes(t) && !dueToday.includes(t)).sort(by);
+  const done = items.filter(t => t.done);
+  return { overdue, dueToday, going, done, open };
 }
+const odActions = (t: { id: string }) => `<div class="odrow"><div class="chips"><button class="chip on" data-a="od-today" data-id="${t.id}">Finish today</button><button class="chip" data-a="od-ext" data-id="${t.id}" data-v="1">+1 day</button><button class="chip" data-a="od-ext" data-id="${t.id}" data-v="7">+1 week</button><button class="chip" data-a="task-edit" data-id="${t.id}">Pick date</button><button class="chip" data-a="od-drop" data-id="${t.id}">Drop</button></div></div>`;
+
 /** The day as a simple checklist. The first three open items get a star when there are more than three. */
 export function todoList(date: string): string {
-  const s = get(), ts = todoOrder(s, tasksOn(s, date)), open = ts.filter(t => !t.done);
-  if (!ts.length) return '<p class="muted center" style="padding:16px 0">Nothing planned for this day yet.</p>';
-  const star = new Set(open.length > 3 ? open.slice(0, 3).map(t => t.id) : []);
-  return `${star.size ? '<p class="hint" style="margin:0 0 4px">Start with the starred items.</p>' : ''}${ts.map(t => taskRow(t, { star: star.has(t.id) })).join('')}`;
+  const s = get(), sec = sections(date), showDone = s.settings.showCompleted !== false;
+  if (!sec.open.length && !sec.done.length) return '<p class="muted center" style="padding:16px 0">Nothing to do on this day.</p>';
+  const order = [...sec.overdue, ...sec.dueToday, ...sec.going], star = new Set(order.length > 3 ? order.slice(0, 3).map(t => t.id) : []);
+  const block = (title: string, tone: string, ts: typeof sec.open, withActions = false) => ts.length ? `<div class="sec-h ${tone}" style="margin-top:12px"><b>${title}</b><span class="muted small">${ts.length}</span></div>${ts.map(t => taskRow(t, { star: star.has(t.id) }) + (withActions ? odActions(t) : '')).join('')}` : '';
+  return `${star.size ? '<p class="hint" style="margin:0">Start with the starred items.</p>' : ''}
+    ${block('Overdue', 'bad', sec.overdue, true)}${block(date === now() ? 'Finish today' : 'Due this day', 'warn', sec.dueToday)}${block('In progress', '', sec.going)}
+    ${showDone && sec.done.length ? `<div class="sec-h" style="margin-top:12px"><b>Done</b><span class="muted small">${sec.done.length}</span></div>${sec.done.map(t => taskRow(t)).join('')}` : ''}`;
 }
 
 /** One card for a date: To-do (simple) or Time blocks (the 24-hour timeline). */
 export function scheduleCard(date: string): string {
-  const s = get(), un = tasksOn(s, date).filter(t => !t.start && !t.done).length;
+  const s = get(), un = activeOn(s, date, now()).filter(t => !t.start && !t.done).length;
   return `<div class="card"><div class="dayhead"><div class="seg" style="flex:1;max-width:260px"><button class="${ui.dayView === 'list' ? 'on' : ''}" data-a="dayview" data-v="list">To-do</button><button class="${ui.dayView === 'timeline' ? 'on' : ''}" data-a="dayview" data-v="timeline">Time blocks</button></div><button class="btn small" data-a="task-new" data-date="${date}">${icon('plus', 16)} Task</button></div>
   ${ui.dayView === 'timeline' ? `<div class="actions" style="margin:0 0 10px"><button class="btn small soft" data-a="autofit" data-date="${date}" ${un ? '' : 'disabled'}>${icon('wand', 14)} Auto-fit ${un ? `(${un})` : ''}</button><button class="btn small ghost" data-a="day-ics" data-date="${date}">${icon('calendar', 14)} Add to Calendar</button><button class="btn small ghost" data-a="open-routine">${icon('moon', 14)} Routine</button></div>${timeline(date)}` : todoList(date)}</div>`;
 }
 
-/** Unfinished work from earlier days, with one-tap fixes. */
-function catchUp(): string {
-  const n = rollovers(get(), now()).length; if (!n) return '';
-  return `<div class="card catch"><b>${n} item${n > 1 ? 's' : ''} slipped from earlier</b><p class="sub">Happens to everyone. Let Stride spread them over the coming days, or decide one by one.</p><div class="row" style="margin-top:10px"><button class="btn small" data-a="catchup">${icon('wand', 14)} Re-plan</button><button class="btn small ghost" data-a="open-rollover">Review</button></div></div>`;
+/** When nothing is open today: show what starts next and let the user start it early. */
+function nextUpCard(): string {
+  const s = get(), t = now(); if (sections(t).open.length) return '';
+  const nx = nextUp(s, t); if (!nx) return '';
+  return `<div class="card nextup"><div class="eyebrow">Next up · starts ${fmtDay(taskStart(nx))}</div><div class="title" style="margin-top:2px">${esc(nx.title)}</div><p class="sub">${labelText(nx)}</p><div class="row" style="margin-top:10px"><button class="btn small" data-a="start-early" data-id="${nx.id}">Start early</button></div></div>`;
 }
-/** When today is empty: show what is coming next and let the user start it early. */
-function nextUp(): string {
-  const s = get(), t = now(); if (tasksOn(s, t).some(x => !x.done)) return '';
-  const nx = s.tasks.filter(x => !x.done && !x.dropped && x.date && x.date > t).sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : PR[a.priority] - PR[b.priority]))[0];
-  if (!nx) return '';
-  return `<div class="card nextup"><div class="eyebrow">Next up · ${fmtDay(nx.date!)}</div><div class="title" style="margin-top:2px">${esc(nx.title)}</div><div class="row" style="margin-top:10px"><button class="btn small" data-a="start-early" data-id="${nx.id}">Start early</button></div></div>`;
-}
+const labelText = (t: Parameters<typeof taskEnd>[1]) => `Finish by ${fmtDay(taskEnd(get(), t))}`;
 
 function habitsToday(): string {
   const s = get(), t = now(); const hs = activeHabits().filter(h => { const st = habitStats(s, h, t); return st.dueToday || st.doneToday; });
@@ -91,16 +95,16 @@ export function energyStrip(): string {
 }
 
 export function viewToday(): string {
-  const s = get(), t = now(), score = dayScore(s, t), ts = tasksOn(s, t), done = ts.filter(x => x.done).length;
-  const plannedMin = ts.reduce((n, x) => n + (x.estimate || 30), 0);
+  const s = get(), t = now(), score = dayScore(s, t), cm = dayCommitments(s, t, t), done = cm.filter(c => c.done).length, sec = sections(t);
+  const going = sec.going.length, plannedMin = sec.open.filter(x => taskEnd(s, x) <= t).reduce((n, x) => n + (x.estimate || 30), 0);
   const empty = !s.projects.length && !s.tasks.length && !s.goals.length;
   let h = `<div class="topbar"><div style="min-width:0"><p class="eyebrow">${s.settings.name ? esc(s.settings.name) + ' · ' : ''}${fmtDay(t)}</p><h1>${greeting()}</h1></div><div class="row" style="gap:2px"><button class="iconbtn add" data-a="task-new" data-date="${t}" aria-label="Add task">${icon('plus', 22)}</button><button class="iconbtn" data-a="open-prefs" aria-label="Preferences">${icon('sliders', 24)}</button></div></div>`;
   h += timerBar();
-  if (empty) return h + `<div class="card empty"><div class="big">${icon('flag', 30)}</div><h2>Start with one project</h2><p>Name it, set a final deadline, then write the work to be done with a date for each. Stride builds your month, week and daily to-do from that.</p><button class="btn block" data-a="new-project">${icon('plus', 18)} Create a project</button><button class="btn soft block" data-a="task-new" data-date="${t}">Or add a task for today</button></div>`;
-  h += `<div class="card summary">${ring(score ?? 0, 66, 8, score == null ? '–' : pct(score))}<div class="grow"><b>${ts.length ? `${done} of ${ts.length} done today` : 'Nothing planned today'}</b><p>${ts.length ? `${fmtDur(plannedMin)} planned${score != null && score >= 1 ? ' · all done 🎉' : ''}` : 'Add a task, or let your project dates fill the plan.'}</p></div></div>`;
-  h += catchUp() + prompts() + openLapseCards() + nextUp();
+  if (empty) return h + `<div class="card empty"><div class="big">${icon('flag', 30)}</div><h2>Start with one project</h2><p>Name it, set a final deadline, then write the work to be done with a start date and an end date for each. Today fills itself from those dates.</p><button class="btn block" data-a="new-project">${icon('plus', 18)} Create a project</button><button class="btn soft block" data-a="task-new" data-date="${t}">Or add a task for today</button></div>`;
+  h += `<div class="card summary">${ring(score ?? 0, 66, 8, score == null ? '–' : pct(score))}<div class="grow"><b>${cm.length ? `${done} of ${cm.length} done today` : sec.open.length ? 'Nothing due today' : 'Nothing planned today'}</b><p>${score != null && score >= 1 ? (going ? `Today's deadlines are done 🎉 · ${going} more in progress` : 'All done 🎉') : going ? `${going} more in progress` : cm.length ? `${fmtDur(plannedMin)} to finish` : 'Add a task, or give your work a start date.'}</p></div></div>`;
+  h += nextUpCard();
   h += `<p class="sect">Today</p>${scheduleCard(t)}`;
-  h += habitsToday();
+  h += prompts() + openLapseCards() + habitsToday();
   return h;
 }
 
@@ -109,9 +113,11 @@ reg({
   'autofit': el => { const r = runAutoFit(el.dataset.date!); toast(r.placed ? `Placed ${r.placed} task${r.placed > 1 ? 's' : ''}${r.unplaced ? `, ${r.unplaced} did not fit` : ''}` : 'Nothing fit. Shorten tasks or free up time.'); },
   'day-ics': el => { const r = dayICS(get(), el.dataset.date!); if (!r.count) return toast('No timed tasks to export yet'); download(`stride-${el.dataset.date}.ics`, 'text/calendar', r.text); toast(`${r.count} events exported. Open the file to add them to Calendar.`); },
   'energy': el => { logEnergy(Number(el.dataset.v)); toast('Logged. Thanks.'); },
-  'catchup': () => { const r = replan(); toast(r.moved || r.overflow ? `Re-planned${r.overflow ? `. ${r.overflow} won't fit before ${r.overflow > 1 ? 'their dates' : 'its date'}` : ''}` : 'Moved to today'); },
-  'start-early': el => { startEarly(el.dataset.id!); toast('Moved to today'); },
+  'start-early': el => { startNow(el.dataset.id!); toast('Started. It is on your list now.'); },
+  'od-today': el => { finishToday(el.dataset.id!); toast('Due today. You can do this.'); },
+  'od-ext': el => { extendDue(el.dataset.id!, Number(el.dataset.v)); toast(`Finish date moved by ${el.dataset.v === '7' ? 'a week' : 'a day'}`); },
+  'od-drop': el => { dropTask(el.dataset.id!); },
   'plan-tomorrow': () => { ui.tab = 'plan'; ui.planMode = 'day'; ui.planDate = addDays(now(), 1); render(); },
   'dismiss': el => { mutate(x => { x.dismissed[el.dataset.id!] = true; }); },
 });
-export { backlog, fmtWeekday, parse, proj, projColor };
+export { fmtWeekday, parse, proj, projColor };

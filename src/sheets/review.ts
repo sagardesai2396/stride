@@ -1,8 +1,8 @@
 import { addDays, dow, fmtDay, fmtMonth, monthOf, addMonths, monthStart, weekStart } from '../dates';
 import { weekRate } from '../engine/insights';
 import { coach } from '../engine/coach';
-import { weekSummary, tasksInWeek } from '../engine/planning';
-import { taskMonth } from '../engine/autoplan';
+import { weekSummary } from '../engine/planning';
+import { taskMonth } from '../engine/window';
 import { health, progressOf, projectProgress } from '../engine/projects';
 import { fmtDur } from '../engine/schedule';
 import { get, mutate } from '../store';
@@ -15,7 +15,7 @@ export const reviewMonthKey = (t = now()) => (Number(t.slice(8)) <= 4 ? monthOf(
 function weekSheet(sh: { week: string; d: any }): string {
   const s = get(), w = sh.week, sum = weekSummary(s, w), hr = weekRate(s, addDays(w, 6) < now() ? addDays(w, 6) : now());
   const taskPct = sum.planned ? sum.done / sum.planned : 0;
-  const wins = tasksInWeek(s, w).filter(t => t.done).slice(0, 5);
+  const wins = s.tasks.filter(t => t.done && t.doneDate && t.doneDate >= w && t.doneDate <= addDays(w, 6)).slice(0, 5);
   return sheetFrame('Weekly review', `
   <p class="muted center">${fmtDay(w)} – ${fmtDay(addDays(w, 6))}</p>
   <div class="card"><div class="row gap">${ring(taskPct, 70, 8, pct(taskPct))}<div class="grow"><b>${sum.done} of ${sum.planned} planned tasks done</b><p class="sub">${fmtDur(sum.doneMin)} of work finished · ${fmtDur(sum.focusMin)} in focus sessions</p><p class="sub">Habits ${pct(hr.pct)}</p></div></div></div>

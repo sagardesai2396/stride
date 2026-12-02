@@ -1,6 +1,8 @@
 import { addDays, dow } from '../dates';
 import type { Block, Habit, Priority, State, Task } from '../types';
 import { isDone as habitDone, isScheduled } from './streaks';
+import { activeOn, byUrgency } from './window';
+import { today as realToday } from '../dates';
 
 export const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
 export const fromMin = (n: number) => { const v = ((Math.round(n) % 1440) + 1440) % 1440; return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`; };
@@ -68,12 +70,12 @@ export function freeSlots(items: Item[], from: number, to: number, minLen = 15):
 const PRI: Record<Priority, number> = { must: 0, should: 1, could: 2 };
 export interface FitResult { placed: { id: string; start: string; duration: number }[]; unplaced: string[] }
 
-/** Put a day's unscheduled tasks into free time. Must-do first; must-do work prefers focus windows and your best hour. */
-export function autoFit(s: State, date: string, o: { step?: number; buffer?: number; bestHour?: number | null } = {}): FitResult {
+/** Put the day's open tasks (nearest end date first) into free time. High-priority work prefers focus windows and your best hour. */
+export function autoFit(s: State, date: string, o: { step?: number; buffer?: number; bestHour?: number | null; today?: string } = {}): FitResult {
   const step = o.step ?? 15, buffer = o.buffer ?? 5;
   const from = toMin(s.settings.dayStart), to = toMin(s.settings.dayEnd);
-  const todo = s.tasks.filter(t => t.date === date && !t.start && !t.done && !t.dropped)
-    .sort((a, b) => PRI[a.priority] - PRI[b.priority] || taskDur(b) - taskDur(a));
+  const todo = activeOn(s, date, o.today ?? realToday()).filter(t => !t.start && !t.done)
+    .sort((a, b) => byUrgency(s)(a, b) || PRI[a.priority] - PRI[b.priority] || taskDur(b) - taskDur(a));
   const items = dayItems(s, date); const focus = items.filter(isFocusWindow);
   const placed: FitResult['placed'] = []; const unplaced: string[] = [];
   for (const t of todo) {

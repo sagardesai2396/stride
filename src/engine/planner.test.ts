@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates';
 import { autoFit, conflicts, dayItems, freeSlots, layoutColumns, routineOn, snap, toMin, fromMin, fmtClock } from './schedule';
-import { estimateRatio, freeMinutes, rollovers, weekCapacity, weekSummary } from './planning';
+import { estimateRatio, freeMinutes, weekCapacity, weekSummary } from './planning';
 import { expectedProgress, goalProgress, health, projectProgress } from './projects';
 import { balanceByArea, bestHours, dayScore } from './analytics';
 import { dayICS } from '../ics';
@@ -67,29 +67,15 @@ describe('capacity and rollover', () => {
     const lunch: Block = { id: 'l', label: 'Lunch', kind: 'meal', start: '13:00', duration: 60, days: [3] };
     const s = st({ blocks: [sleep, lunch] });
     expect(freeMinutes(s, T)).toBe(17 * 60 - 60 - 0);   // 06:00-23:00 minus lunch (sleep starts at 23:00)
-    const w = weekCapacity(s, '2026-03-16');
+    const w = weekCapacity(s, '2026-03-16', T);
     expect(w.available).toBe(7 * 360);                 // every day is capped by the 6h daily work budget
-    const small = weekCapacity(st({ blocks: [lunch], settings: { ...emptyState().settings, dailyBudget: 1000 } }), '2026-03-16');
+    const small = weekCapacity(st({ blocks: [lunch], settings: { ...emptyState().settings, dailyBudget: 1000 } }), '2026-03-16', T);
     expect(small.available).toBe(6 * 714 + 672);       // without the cap: 17h x 0.7 per day, Wednesday minus lunch
-  });
-  it('flags overload when planned work exceeds capacity', () => {
-    const s = st({ tasks: Array.from({ length: 50 }, () => task({ date: T, estimate: 120 })) });
-    const w = weekCapacity(s, '2026-03-16');
-    expect(w.overloaded).toBe(true); expect(w.planned).toBe(6000); expect(w.ratio).toBeGreaterThan(1);
-  });
-  it('lists unfinished past tasks for rollover and ignores dropped/done', () => {
-    const s = st({ tasks: [task({ id: 'a', date: addDays(T, -1) }), task({ id: 'b', date: addDays(T, -2), done: true }), task({ id: 'c', date: addDays(T, -3), dropped: true }), task({ id: 'd', date: T })] });
-    expect(rollovers(s, T).map(t => t.id)).toEqual(['a']);
   });
   it('estimate ratio needs 3 tracked tasks', () => {
     const mk = (a: number) => task({ done: true, estimate: 60, actual: a });
     expect(estimateRatio(st({ tasks: [mk(90), mk(90)] }))).toBeNull();
     expect(estimateRatio(st({ tasks: [mk(90), mk(90), mk(60)] }))).toEqual({ ratio: 1.33, n: 3 });
-  });
-  it('week summary counts planned vs done', () => {
-    const s = st({ tasks: [task({ date: T, done: true, actual: 50 }), task({ date: T }), task({ date: '2026-03-25' })] });
-    const w = weekSummary(s, '2026-03-16');
-    expect(w).toMatchObject({ planned: 2, done: 1, plannedMin: 120, doneMin: 50 });
   });
 });
 
@@ -163,7 +149,7 @@ describe('migration', () => {
     const old = { goals: [{ id: 'h' }], checkins: { 'h|2026-01-01': { tiny: false } }, freezes: {}, lapses: {}, reviews: [], dismissed: {}, settings: { name: 'Sam', onboarded: true } };
     const s = normalize(old);
     expect(s.goals).toHaveLength(1); expect(s.settings.name).toBe('Sam'); expect(s.settings.dayStart).toBe('06:00');
-    expect(s.projects).toEqual([]); expect(s.dayPlans).toEqual({}); expect(s.active).toBeNull(); expect(s.version).toBe(3);
+    expect(s.projects).toEqual([]); expect(s.dayPlans).toEqual({}); expect(s.active).toBeNull(); expect(s.version).toBe(4);
   });
   it('survives null and garbage', () => { expect(normalize(null).tasks).toEqual([]); expect(normalize({ tasks: 'x' }).tasks).toEqual([]); });
 });

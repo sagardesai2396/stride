@@ -1,16 +1,17 @@
-import { addDays, addMonths, fmtDay, fmtMonth, monthOf, monthsBetween, fmtShort } from '../dates';
-import { addWork, newTask, planTasks, replan } from '../actions';
+import { addDays, addMonths, fmtDay, fmtMonth, monthEnd, monthOf, monthsBetween, fmtShort } from '../dates';
+import { addWork, newTask } from '../actions';
 import { health, projectProgress, projectTasks } from '../engine/projects';
+import { taskEnd } from '../engine/window';
 import { parseLine, parseList, PRIORITY_LABEL } from '../engine/parse';
 import { get, mutate, uid } from '../store';
 import type { Priority, Project } from '../types';
 import { AREAS, badge, bar, chip, closeSheet, collect, esc, icon, input, nextColor, now, pct, popSheet, projColor, pushSheet, reg, regChange, render, ring, sheetFrame, textarea, toast, ui } from '../ui/core';
 import { phaseMonths, TEMPLATES } from '../templates';
-import { dueChip, duePicker, monthGroups, monthHeader, workRow } from '../ui/work';
+import { rangeChip, rangePicker, monthGroups, monthHeader, workRow } from '../ui/work';
 
 interface PD { template: string; title: string; area: string; color: number; why: string; outcome: string; deadline: string; more: boolean }
 export const projectDraft = (): PD => ({ template: 'blank', title: '', area: 'Business', color: nextColor(), why: '', outcome: '', deadline: addDays(now(), 90), more: false });
-const wlDraft = () => ({ title: '', due: '', dueMonth: '', priority: 'should' as Priority, pick: false, details: false });
+const wlDraft = () => ({ title: '', from: '', due: '', dueMonth: '', priority: 'should' as Priority, pick: false, details: false });
 export const openProject = (id: string) => { ui.sheet = { kind: 'pdetail', id, d: wlDraft() }; ui.sheetStack = []; ui.refocus = '#wl-title'; render(); };
 
 // ---------- new / edit project ----------
@@ -34,12 +35,12 @@ function createProject(d: PD): string | null {
   const tpl = TEMPLATES.find(t => t.id === d.template) ?? TEMPLATES[TEMPLATES.length - 1];
   const p: Project = { id: uid(), title: d.title.trim(), area: d.area, color: d.color, why: d.why.trim(), outcome: d.outcome.trim(), start: now(), deadline: d.deadline, status: 'active', created: now(), notes: '', blockers: [] };
   const months = monthsBetween(now(), d.deadline) + 1;
-  const phases = phaseMonths(tpl.phases, months).map(ph => newTask({ title: ph.title, projectId: p.id, priority: 'should', estimate: 180, dueMonth: monthOf(addMonths(now(), ph.index)), auto: true }));
-  const starters = tpl.starters.map(st => newTask({ title: st.title, projectId: p.id, priority: st.priority ?? 'should', estimate: st.estimate, due: addDays(now(), 3), auto: true }));
+  const phases = phaseMonths(tpl.phases, months).map(ph => newTask({ title: ph.title, projectId: p.id, priority: 'should', estimate: 180, from: ph.index === 0 ? now() : monthOf(addMonths(now(), ph.index)) + '-01', dueMonth: monthOf(addMonths(now(), ph.index)) }));
+  const starters = tpl.starters.map(st => newTask({ title: st.title, projectId: p.id, priority: st.priority ?? 'should', estimate: st.estimate, from: now(), due: addDays(now(), 3) }));
   // endowed progress: creating the project is already one finished step
   const first = newTask({ title: 'Create the project and set the deadline', projectId: p.id, estimate: 15, done: true, doneDate: now(), doneHour: new Date().getHours(), actual: 10, priority: 'must' });
-  mutate(s => { s.projects.push(p); s.tasks.push(first, ...phases, ...starters); });
-  planTasks([...phases, ...starters].map(t => t.id));
+  const seed = [...phases, ...starters];
+  mutate(s => { s.projects.push(p); s.tasks.push(...(seed.length ? [first, ...seed] : [])); });   // a blank project starts empty, so it never shows as already complete
   openProject(p.id); toast('Project created. Now write the work to be done.');
   return null;
 }
@@ -50,19 +51,19 @@ function addBar(p: Project, d: any): string {
     <label class="sr" for="wl-title">What needs to be done?</label>
     <input id="wl-title" data-field="title" value="${esc(d.title)}" placeholder="What needs to be done?" maxlength="120" enterkeyhint="done" autocomplete="off"/>
     <div class="row wrap" style="margin-top:10px;gap:8px">
-      <button type="button" class="chip ${d.due || d.dueMonth ? 'on' : ''}" data-a="wl-datepick" aria-expanded="${d.pick}">${icon('calendar', 14)} ${esc(dueChip(d, p))}</button>
+      <button type="button" class="chip on" data-a="wl-datepick" aria-expanded="${d.pick}">${icon('calendar', 14)} ${esc(rangeChip(d, p))}</button>
       <div class="seg prio" role="group" aria-label="Priority">${(['must', 'should', 'could'] as Priority[]).map(x => `<button type="button" class="${d.priority === x ? 'on ' + x : ''}" data-a="wl-prio" data-v="${x}">${PRIORITY_LABEL[x]}</button>`).join('')}</div>
       <button type="button" class="btn small" data-a="wl-add" style="margin-left:auto">${icon('plus', 16)} Add</button>
     </div>
-    ${d.pick ? `<div class="pick">${duePicker(d, p)}</div>` : ''}
-    <p class="hint" style="margin-top:8px">Tip: type it all in one go, like <i>Design logo 15 Dec high</i>.</p>
+    ${d.pick ? `<div class="pick">${rangePicker(d, p)}</div>` : ''}
+    <p class="hint" style="margin-top:8px">Tip: type it all at once, like <i>Design logo 10 Dec to 15 Dec high</i>.</p>
   </div>`;
 }
 function detailSheet(sh: { id: string; d: any }): string {
   const s = get(), p = s.projects.find(x => x.id === sh.id); if (!p) return sheetFrame('Project', '<p class="muted">Not found.</p>');
   const d = sh.d, h = health(s, p, now()), c = projColor(p.color), all = projectTasks(s, p.id);
   const tone = h.status === 'on_track' || h.status === 'complete' ? 'ok' : h.status === 'at_risk' ? 'warn' : h.status === 'behind' ? 'bad' : undefined;
-  const open = all.filter(t => !t.done), over = open.filter(t => t.overflow), autos = open.filter(t => t.auto).length;
+  const open = all.filter(t => !t.done), late = open.filter(t => taskEnd(s, t) < now());
   const groups = monthGroups(s, all);
   const parts = [['Pace', h.parts.pace, 'Progress vs time used'], ['Consistency', h.parts.consistency, 'Weeks with finished work'], ['Deadlines kept', h.parts.accuracy, 'Work finished by its date'], ['Momentum', h.parts.momentum, 'Last 7 days vs before']] as const;
   const details = d.details ? `
@@ -77,8 +78,8 @@ function detailSheet(sh: { id: string; d: any }): string {
   <div class="card"><div class="row gap">${ring(h.progress, 64, 8, `<b>${Math.round(h.progress * 100)}%</b>`, c)}<div class="grow">${badge(h.status, h.label)}<p class="sub" style="margin-top:6px">${h.tasksDone} of ${h.tasksTotal} done · ${h.daysLeft >= 0 ? `${h.daysLeft} days left` : `${-h.daysLeft} days overdue`}</p><p class="sub">Final deadline ${fmtDay(p.deadline)}</p></div></div>
     ${bar(h.progress, { color: c, tick: h.expected, tone })}<p class="sub">The line marks where you should be today (${pct(h.expected)}).</p></div>
   ${p.status === 'active' ? addBar(p, d) : `<div class="note">This project is ${p.status === 'done' ? 'complete' : 'paused'}. Reopen it to add or plan work.</div>`}
-  <div class="row" style="margin:2px 2px 0"><button class="link" data-a="paste-open" data-id="${p.id}">${icon('list', 14)} Paste a list</button><span class="grow"></span>${autos ? `<button class="link" data-a="replan">${icon('wand', 14)} Re-plan</button>` : ''}</div>
-  ${over.length ? `<div class="card banner bad"><div class="ico">${icon('warn', 18)}</div><div class="grow"><b>${over.length} item${over.length > 1 ? 's' : ''} won't fit before ${over.length > 1 ? 'their' : 'its'} date</b><p>Move a date later, cut something, or raise your daily work time in Preferences.</p></div></div>` : ''}
+  <div class="row" style="margin:2px 2px 0"><button class="link" data-a="paste-open" data-id="${p.id}">${icon('list', 14)} Paste a list</button></div>
+  ${late.length ? `<div class="card banner bad"><div class="ico">${icon('warn', 18)}</div><div class="grow"><b>${late.length} item${late.length > 1 ? 's are' : ' is'} overdue</b><p>Open ${late.length > 1 ? 'them' : 'it'} to change the finish date, or finish ${late.length > 1 ? 'them' : 'it'} today.</p></div></div>` : ''}
   <p class="sect">Work to do${all.length ? ` <span class="muted" style="text-transform:none;letter-spacing:0">${all.length} item${all.length > 1 ? 's' : ''}</span>` : ''}</p>
   ${groups.length ? groups.map(g => `<div class="card mgroup">${monthHeader(g)}${g.tasks.map(workRow).join('')}</div>`).join('') : `<div class="card flat center"><p class="muted">Nothing yet. Type your first piece of work above, with a date. Everything you add is grouped by month and planned day by day.</p></div>`}
   <button class="btn ghost block" data-a="pd-details" aria-expanded="${!!d.details}">${d.details ? 'Hide details' : 'Details and settings'}</button>${details}`;
@@ -87,14 +88,15 @@ function detailSheet(sh: { id: string; d: any }): string {
 
 // ---------- paste a list ----------
 function pasteSheet(sh: { projectId: string; d: { text: string; rows: any[] | null } }): string {
-  const p = get().projects.find(x => x.id === sh.projectId)!, rows = sh.d.rows, good = rows ? rows.filter(r => r.item) : [];
-  const dateOf = (i: any) => i.due ? `Due ${fmtShort(i.due)}` : i.dueMonth ? `By ${fmtMonth(i.dueMonth + '-01')}` : `Project end (${fmtShort(p.deadline)})`;
-  const body = `<p class="muted">One item per line. Add a date and a priority if you like:</p>
-    <div class="note" style="margin-top:6px"><code>Design logo - 15 Dec - high</code><br><code>Launch website, Jan</code><br><code>Call suppliers 20/12 !low</code></div>
-    <p class="hint" style="margin-top:6px">Dates are read day first (15/12 is 15 December). A month on its own means "by the end of that month". No date means the project deadline.</p>
+  const p = get().projects.find(x => x.id === sh.projectId)!, rows = sh.d.rows, good = rows ? rows.filter(r => r.item && !r.item.error) : [];
+  const startOf = (i: any) => i.from ? fmtShort(i.from) : 'Today';
+  const endOf = (i: any) => i.due ? fmtShort(i.due) : i.dueMonth ? 'end of ' + fmtMonth(i.dueMonth + '-01').split(' ')[0] : `${fmtShort(p.deadline)} (project end)`;
+  const body = `<p class="muted">One item per line, with a start and an end date if you like:</p>
+    <div class="note" style="margin-top:6px"><code>Design logo 10 Dec to 15 Dec high</code><br><code>Build site 5 Jan - 20 Jan</code><br><code>Call suppliers 20/12 !low</code><br><code>Launch website, Jan</code></div>
+    <p class="hint" style="margin-top:6px">A single date is the finish date, and the item starts today. Dates are read day first (15/12 is 15 December). A month on its own means "by the end of that month". No date means the project deadline.</p>
     <label class="field">Your list${textarea('text', sh.d.text, 'Type or paste your work here, one item per line')}</label>
     <button class="btn soft block" data-a="paste-preview">Preview</button>
-    ${rows ? `<p class="sect">What I understood</p>${rows.length ? `<div class="card">${rows.map(r => r.item ? `<div class="task"><div class="tmain"><div class="ttl">${esc(r.item.title)}</div><div class="meta"><span class="pr ${r.item.priority}">${icon('flag', 12)}${PRIORITY_LABEL[r.item.priority as Priority]}</span><span>${esc(dateOf(r.item))}</span></div></div></div>` : `<div class="task"><div class="tmain"><div class="ttl muted">${esc(r.raw)}</div><div class="meta"><span class="tag bad">Skipped: no task name</span></div></div></div>`).join('')}</div>` : '<p class="muted center">Nothing to add yet.</p>'}` : ''}`;
+    ${rows ? `<p class="sect">What I understood</p>${rows.length ? `<div class="card">${rows.map(r => r.item && !r.item.error ? `<div class="task"><div class="tmain"><div class="ttl">${esc(r.item.title)}</div><div class="meta"><span class="pr ${r.item.priority}">${icon('flag', 12)}${PRIORITY_LABEL[r.item.priority as Priority]}</span><span class="range">${icon('calendar', 12)}${esc(startOf(r.item))} → ${esc(endOf(r.item))}</span></div></div></div>` : `<div class="task"><div class="tmain"><div class="ttl muted">${esc(r.raw)}</div><div class="meta"><span class="tag bad">Skipped: ${r.item ? esc(r.item.error) : 'no task name'}</span></div></div></div>`).join('')}</div>` : '<p class="muted center">Nothing to add yet.</p>'}` : ''}`;
   return sheetFrame('Paste a list', body, `<button class="btn" data-a="paste-add" ${good.length ? '' : 'disabled'}>${good.length ? `Add ${good.length} item${good.length > 1 ? 's' : ''}` : 'Add items'}</button>`);
 }
 export const projectSheets = { project: projectSheet, pdetail: detailSheet, paste: pasteSheet };
@@ -124,20 +126,21 @@ reg({
     const p = get().projects.find(x => x.id === sh.id)!;
     const parsed = parseLine(text, now()); if (!parsed) { toast('Type what needs to be done'); return; }
     // dates and priority typed inside the text win over the chips
-    const due = parsed.hadDate ? parsed.due : d.due || undefined, dueMonth = parsed.hadDate ? parsed.dueMonth : d.dueMonth || undefined;
-    const [t] = addWork(p.id, [{ title: parsed.title, priority: parsed.hadPriority ? parsed.priority : d.priority, due, dueMonth }]);
+    const from = parsed.hadStart ? parsed.from : d.from || undefined, due = parsed.hadDate ? parsed.due : d.due || undefined, dueMonth = parsed.hadDate ? parsed.dueMonth : d.dueMonth || undefined;
+    const endKey = due ?? (dueMonth ? monthEnd(dueMonth + '-01') : p.deadline);
+    if (parsed.error || (from && from > endKey)) { toast('The start date is after the finish date'); return; }
+    const [t] = addWork(p.id, [{ title: parsed.title, priority: parsed.hadPriority ? parsed.priority : d.priority, from, due, dueMonth }]);
     sh.d = { ...wlDraft(), details: d.details }; ui.refocus = '#wl-title'; render();
-    toast(`Added · ${t.overflow ? "won't fit before its date" : t.date ? 'planned ' + fmtDay(t.date) : 'not planned yet'}`);
+    toast(`Added · ${t.from! > now() ? 'starts ' + fmtDay(t.from!) : 'starts today'} · finish by ${fmtDay(taskEnd(get(), t))}`);
   },
   'paste-open': el => pushSheet({ kind: 'paste', projectId: el.dataset.id!, d: { text: '', rows: null } }),
   'paste-preview': () => { const d = ui.sheet!.d; d.rows = parseList(d.text || '', now()); render(); },
   'paste-add': () => {
-    const sh = ui.sheet!, rows = parseList(sh.d.text || '', now()).filter(r => r.item).map(r => r.item!);
+    const sh = ui.sheet!, rows = parseList(sh.d.text || '', now()).filter(r => r.item && !r.item.error).map(r => r.item!);
     if (!rows.length) return toast('Nothing to add');
-    const made = addWork(sh.projectId, rows.map(i => ({ title: i.title, priority: i.priority, due: i.due, dueMonth: i.dueMonth })));
-    popSheet(); toast(`Added ${made.length} item${made.length > 1 ? 's' : ''} and planned them${made.some(t => t.overflow) ? '. Some will not fit.' : '.'}`);
+    const made = addWork(sh.projectId, rows.map(i => ({ title: i.title, priority: i.priority, from: i.from, due: i.due, dueMonth: i.dueMonth })));
+    popSheet(); toast(`Added ${made.length} item${made.length > 1 ? 's' : ''}. They show on Today from their start dates.`);
   },
-  'replan': () => { const r = replan(); toast(r.moved ? `Re-planned. ${r.moved} item${r.moved > 1 ? 's' : ''} moved${r.overflow ? `, ${r.overflow} won't fit` : ''}.` : r.overflow ? `${r.overflow} item${r.overflow > 1 ? 's' : ''} won't fit before their dates.` : 'Plan is already balanced.'); },
   'p-edit': el => { const p = get().projects.find(x => x.id === el.dataset.id)!; pushSheet({ kind: 'project', id: p.id, d: { template: 'blank', title: p.title, area: p.area, color: p.color, why: p.why, outcome: p.outcome, deadline: p.deadline, more: true } }); },
   'p-status': el => { mutate(s => { s.projects.find(x => x.id === el.dataset.id)!.status = el.dataset.v as Project['status']; }); toast(el.dataset.v === 'done' ? 'Project marked complete 🎉' : el.dataset.v === 'paused' ? 'Project paused' : 'Back on'); },
   'p-archive': el => { if (!confirm('Archive this project? Its tasks stay in your history.')) return; mutate(s => { s.projects.find(x => x.id === el.dataset.id)!.archived = true; }); closeSheet(); toast('Archived'); },

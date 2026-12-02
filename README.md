@@ -4,10 +4,11 @@ One app for **projects, monthly goals, weekly plans, a 24-hour daily schedule an
 Local-first: everything stays on your iPhone (IndexedDB). No account, no tracking, works offline.
 
 ## What it does
-- **Write the work, give it a date, Stride plans the rest.** Create a project (name + final deadline), then add work items with a *complete by* date and a priority (High / Medium / Low). Type a whole item in one line (`Design logo 15 Dec high`) or paste a list.
-- **Month, week and day are built for you.** Work is grouped by the month it must be finished in. Stride spreads each item over the days before its deadline (High priority first, evenly loaded, never earlier than a lead time before the deadline) so your weekly plan and today's to-do fill in by themselves. Anything you place by hand is never moved.
+- **Give every work item a start date and an end date, and Today fills itself.** Create a project (name + final deadline), then add work with a *Start* and a *Finish by* date and a priority (High / Medium / Low). Type it in one line (`Design logo 10 Dec to 15 Dec high`, `Write copy 10-15 Dec`, `Call suppliers 20 Dec`) or paste a list with a preview.
+- **Today (automatic):** an item appears when its start date arrives and stays until you finish it, labelled *Finish by Fri, Dec 18 · 3 days left*. Sections: **Overdue** (one-tap: Finish today, +1 day, +1 week, pick a date, drop), **Finish today**, **In progress**. With only an end date, the item starts today.
+- **Month, week and project views are built from the same dates:** work grouped by the month it must be finished in with progress, a week view showing what starts, is due or continues each day, and a week load bar.
 - **Success score (0-100) per project:** 40% pace, 25% consistency, 20% deadlines kept, 15% momentum. Shows On track / At risk / Behind with the formula in the app.
-- **Today:** a simple to-do, a Catch up card when things slip, and a 24-hour *Time blocks* view (tap to add, drag to move or resize, auto-fit, daily routine).
+- **Time blocks:** a 24-hour view (tap to add, drag to move or resize, auto-fit, daily routine) when you want to pin work to times.
 - **Focus timer** with planned-vs-actual time, **weekly and monthly reviews**, **energy and best-hours insights**, **habits and goals** with tiny versions and forgiving streaks.
 - **Calendar alerts:** export the day or week to iPhone Calendar (alerts fire even when the app is closed).
 
@@ -18,7 +19,7 @@ Served over HTTPS (GitHub Pages deploys automatically from `main`). Open the lin
 ```
 npm install
 npm run dev       # local dev server
-npm test          # engine tests (auto-planner, list parser, scheduling, project health, calendar export, migration)
+npm test          # engine tests (start/end windows, list parser, scheduling, project health, calendar export, migration)
 npm run build     # outputs dist/
 ```
 

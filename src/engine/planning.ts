@@ -1,13 +1,11 @@
-import { addDays, dow, weekStart } from '../dates';
-import type { State, Task } from '../types';
+import { addDays, dow, today as realToday } from '../dates';
+import type { State } from '../types';
 import { dayItems, taskDur, toMin } from './schedule';
+import { activeOn, loadOn, taskEnd } from './window';
 
 export const live = (s: State) => s.tasks.filter(t => !t.dropped);
+/** Tasks pinned to a day (time blocks). For what to *do* on a day use activeOn() from window.ts. */
 export const tasksOn = (s: State, date: string) => live(s).filter(t => t.date === date);
-export const taskWeek = (t: Task): string | null => (t.date ? weekStart(t.date) : t.weekOf ?? null);
-export const tasksInWeek = (s: State, week: string) => live(s).filter(t => taskWeek(t) === week);
-export const backlog = (s: State) => live(s).filter(t => !t.date && !t.done);
-export const rollovers = (s: State, today: string) => live(s).filter(t => !t.done && t.date && t.date < today).sort((a, b) => (a.date! < b.date! ? -1 : 1));
 
 /** Minutes of focus-capable time in a day: waking hours minus sleep, meals, commute etc. */
 export function freeMinutes(s: State, date: string): number {
@@ -25,14 +23,11 @@ export function dayCapacity(s: State, date: string): number {
   return Math.min(s.settings.dailyBudget, Math.round(freeMinutes(s, date) * s.settings.focusFactor));
 }
 export interface WeekLoad { available: number; planned: number; remaining: number; ratio: number; overloaded: boolean; days: { date: string; planned: number; available: number }[] }
-export function weekCapacity(s: State, week: string): WeekLoad {
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const date = addDays(week, i);
-    return { date, planned: tasksOn(s, date).reduce((n, t) => n + (t.estimate || 30), 0), available: dayCapacity(s, date) };
-  });
-  const loose = live(s).filter(t => !t.date && t.weekOf === week).reduce((n, t) => n + (t.estimate || 30), 0);
-  const available = days.reduce((n, d) => n + d.available, 0), planned = days.reduce((n, d) => n + d.planned, 0) + loose;
-  const remaining = tasksInWeek(s, week).filter(t => !t.done).reduce((n, t) => n + (t.estimate || 30), 0);
+/** Week effort (each task's time spread over the work days in its window) against what the days can hold. */
+export function weekCapacity(s: State, week: string, today = realToday()): WeekLoad {
+  const days = Array.from({ length: 7 }, (_, i) => { const date = addDays(week, i); return { date, planned: loadOn(s, date, today), available: dayCapacity(s, date) }; });
+  const available = days.reduce((n, d) => n + d.available, 0), planned = days.reduce((n, d) => n + d.planned, 0);
+  const remaining = new Set(days.flatMap(d => activeOn(s, d.date, today)).filter(t => !t.done)).size;
   return { available, planned, remaining, ratio: available ? planned / available : 0, overloaded: planned > available, days };
 }
 
@@ -45,10 +40,12 @@ export function estimateRatio(s: State): { ratio: number; n: number } | null {
 }
 
 export interface WeekSummary { planned: number; done: number; plannedMin: number; doneMin: number; focusMin: number; byProject: { id: string; planned: number; done: number }[] }
+/** Work that fell in the week: finished that week, or due that week. */
 export function weekSummary(s: State, week: string): WeekSummary {
-  const ts = tasksInWeek(s, week), done = ts.filter(t => t.done);
+  const end = addDays(week, 6), inWeek = (d?: string) => !!d && d >= week && d <= end;
+  const ts = live(s).filter(t => inWeek(t.doneDate) || (!t.done && inWeek(taskEnd(s, t))) || (t.done && !inWeek(t.doneDate) && inWeek(taskEnd(s, t)) && (t.doneDate ?? '') > end));
+  const done = ts.filter(t => t.done && inWeek(t.doneDate));
   const ids = new Set(ts.map(t => t.projectId ?? ''));
-  const end = addDays(week, 6);
   const focusMin = s.sessions.filter(x => { const d = new Date(x.start); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return k >= week && k <= end; }).reduce((n, x) => n + x.minutes, 0);
   return {
     planned: ts.length, done: done.length, plannedMin: ts.reduce((n, t) => n + (t.estimate || 30), 0), doneMin: done.reduce((n, t) => n + (t.actual || t.estimate || 30), 0), focusMin,

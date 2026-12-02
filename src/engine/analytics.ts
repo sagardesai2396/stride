@@ -2,11 +2,13 @@ import { addDays, dow } from '../dates';
 import type { Habit, State } from '../types';
 import { dayProgress, isScheduled } from './streaks';
 import { taskWeight } from './projects';
+import { dayCommitments } from './window';
+import { today as realToday } from '../dates';
 
 /** 0..1 score for a day across planned tasks (effort-weighted) and scheduled habits (15 min each); null if nothing was planned. */
-export function dayScore(s: State, date: string): number | null {
+export function dayScore(s: State, date: string, today = realToday()): number | null {
   let tot = 0, got = 0;
-  for (const t of s.tasks) if (t.date === date && !t.dropped) { const w = taskWeight(t); tot += w; if (t.done) got += w; }
+  for (const c of dayCommitments(s, date, today)) { const w = taskWeight(c.task); tot += w; if (c.done) got += w; }
   for (const g of s.goals) {
     if (g.type !== 'habit' || g.archived || date < g.created) continue;
     if (g.schedule.kind === 'weekly') { if (dayProgress(s, g, date) > 0) { tot += 15; got += 15 * dayProgress(s, g, date); } continue; }

@@ -194,3 +194,11 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--primary);outline
 .nextup{background:var(--soft);border-color:transparent;box-shadow:none}
 .dayhead .seg button{white-space:nowrap}
 code{font-size:13px;background:var(--idle-bg);padding:1px 5px;border-radius:5px}
+
+/* deadlines + ranges */
+.dl{font-weight:650;font-size:12.5px}.dl.bad{color:var(--bad-ink)}.dl.warn{color:var(--warn-ink)}.dl.ok{color:var(--ok-ink)}.dl.muted{color:var(--muted)}
+.work .range{display:inline-flex;align-items:center;gap:4px;color:var(--link);font-weight:600}
+.odrow{margin:2px 0 10px 38px}.odrow .chips{margin:6px 0 0}.odrow .chip{padding:5px 11px;font-size:13px}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;margin:2px 0 2px}.sec-h b{font-size:15px}.sec-h.bad b{color:var(--bad-ink)}.sec-h.warn b{color:var(--warn-ink)}
+.cont{display:flex;gap:8px;align-items:center;padding:3px 0 3px 4px;font-size:13px;color:var(--muted);text-align:left;width:100%}.cont i{width:7px;height:7px;border-radius:50%;background:var(--c,var(--faint));flex:none}.cont b{font-weight:600;color:var(--ink)}
+.wday .sub2{font-size:12px;color:var(--muted);margin:4px 0 0}

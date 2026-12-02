@@ -1,6 +1,6 @@
-import { today } from './dates';
+import { addDays, today } from './dates';
 import { autoFit, taskDur } from './engine/schedule';
-import { autoPlan, DEFAULT_ESTIMATE, effectiveDue, isPlannable } from './engine/autoplan';
+import { DEFAULT_ESTIMATE, taskEnd } from './engine/window';
 import type { Parsed } from './engine/parse';
 import { bestHours } from './engine/analytics';
 import { projectProgress } from './engine/projects';
@@ -11,7 +11,7 @@ import { pct, toast } from './ui/core';
 export const findTask = (id: string) => get().tasks.find(t => t.id === id);
 
 export function newTask(p: Partial<Task> & { title: string }): Task {
-  return { id: uid(), priority: 'should', estimate: 30, done: false, actual: 0, created: today(), ...p };
+  return { id: uid(), priority: 'should', estimate: 60, done: false, actual: 0, created: today(), from: today(), ...p };
 }
 export function addTask(p: Partial<Task> & { title: string }): Task {
   const t = newTask(p); mutate(s => { s.tasks.push(t); }); return t;
@@ -36,8 +36,8 @@ export function logEnergy(level: number) {
 }
 export function runAutoFit(date: string): { placed: number; unplaced: number } {
   const best = bestHours(get()).hour;
-  const r = autoFit(get(), date, { bestHour: best >= 0 ? best : null });
-  mutate(s => { for (const p of r.placed) { const t = s.tasks.find(x => x.id === p.id); if (t) { t.start = p.start; t.duration = p.duration; } } });
+  const r = autoFit(get(), date, { bestHour: best >= 0 ? best : null, today: today() });
+  mutate(s => { for (const p of r.placed) { const t = s.tasks.find(x => x.id === p.id); if (t) { t.date = date; t.start = p.start; t.duration = p.duration; } } });
   return { placed: r.placed.length, unplaced: r.unplaced.length };
 }
 export function startSession(taskId: string, minutes: number) {
@@ -58,32 +58,23 @@ export function stopSession(discard = false): { taskId: string; minutes: number 
 export const duration = (t: Task) => taskDur(t);
 export const PRIORITIES: { v: Priority; l: string }[] = [{ v: 'must', l: 'High' }, { v: 'should', l: 'Medium' }, { v: 'could', l: 'Low' }];
 
-// ---------- work list + auto planning ----------
-/** Apply a planner result: set the chosen day, mark as auto-planned and flag overflow. */
-function applyAssign(assign: Record<string, string>, overflow: string[]) {
-  const over = new Set(overflow);
-  mutate(s => { for (const t of s.tasks) { const d = assign[t.id]; if (!d) continue; t.date = d; t.auto = true; delete t.weekOf; if (over.has(t.id)) t.overflow = true; else delete t.overflow; } });
-}
-/** Plan only these tasks (others keep their days and count as load). */
-export function planTasks(ids: string[]) {
-  const r = autoPlan(get(), today(), { only: ids }); applyAssign(r.assign, r.overflow); return r;
-}
-/** Re-spread every unfinished, auto-placed task. Hand-placed, locked and finished tasks never move. */
-export function replan(): { moved: number; overflow: number } {
-  const before = new Map(get().tasks.map(t => [t.id, t.date]));
-  const r = autoPlan(get(), today()); applyAssign(r.assign, r.overflow);
-  const moved = Object.keys(r.assign).filter(id => before.get(id) !== r.assign[id]).length;
-  // overdue work that was placed by hand has no auto plan: bring it to today so nothing stays behind
-  mutate(s => { for (const t of s.tasks) if (!t.done && !t.dropped && !t.auto && t.date && t.date < today()) { t.date = today(); delete t.start; delete t.duration; t.rolled = (t.rolled ?? 0) + 1; } });
-  return { moved, overflow: r.overflow.length };
-}
-/** Add work items to a project from the add bar or a pasted list, then plan them. */
-export function addWork(projectId: string, items: (Pick<Parsed, 'title' | 'priority'> & { due?: string; dueMonth?: string })[]): Task[] {
-  const made = items.map(i => newTask({ title: i.title, projectId, priority: i.priority, estimate: DEFAULT_ESTIMATE, due: i.due, dueMonth: i.due ? undefined : i.dueMonth, auto: true }));
+// ---------- work list: start and end dates ----------
+/** Add work items to a project from the add bar or a pasted list. Start defaults to today; the end defaults to the project deadline. */
+export function addWork(projectId: string, items: (Pick<Parsed, 'title' | 'priority'> & { from?: string; due?: string; dueMonth?: string })[]): Task[] {
+  const made = items.map(i => newTask({ title: i.title, projectId, priority: i.priority, estimate: DEFAULT_ESTIMATE, from: i.from ?? today(), due: i.due, dueMonth: i.due ? undefined : i.dueMonth }));
   mutate(s => { s.tasks.push(...made); });
-  planTasks(made.map(t => t.id));
-  return made.map(t => findTask(t.id)!);
+  return made;
 }
-/** Bring an item forward to today by hand (the planner will not move it again). */
-export function startEarly(id: string) { updateTask(id, { date: today(), locked: true, auto: false, overflow: undefined, weekOf: undefined }); }
-export { effectiveDue, isPlannable };
+/** Make it due today (for overdue work you are going to finish now). */
+export function finishToday(id: string) {
+  const t = findTask(id); if (!t) return;
+  updateTask(id, { due: today(), dueMonth: undefined, from: t.from && t.from > today() ? today() : t.from });
+}
+/** Push the end date later by some days (counted from today when it is already overdue). */
+export function extendDue(id: string, days: number) {
+  const t = findTask(id); if (!t) return;
+  const base = taskEnd(get(), t), from = base < today() ? today() : base;
+  updateTask(id, { due: addDays(from, days), dueMonth: undefined, rolled: (t.rolled ?? 0) + 1 });
+}
+/** Bring a task that has not started yet forward so it shows on Today now. */
+export function startNow(id: string) { updateTask(id, { from: today() }); }

@@ -34,16 +34,13 @@ export interface MonthGoal { id: string; projectId: string; month: string; title
 export interface Task {
   id: string; title: string; projectId?: string; goalId?: string; priority: Priority;
   estimate: number;               // minutes planned
-  date?: string;                  // planned day
-  weekOf?: string;                // planned week (Monday) when no day yet
-  start?: string; duration?: number;   // time block 'HH:MM' + minutes
+  from?: string;                  // start date: the task shows on Today from this day until it is done
+  due?: string;                   // end date (finish by)
+  dueMonth?: string;              // 'YYYY-MM' when only the end month is known
+  date?: string;                  // day pinned for a time block
+  start?: string; duration?: number;   // time block 'HH:MM' + minutes (on `date`)
   done: boolean; doneDate?: string; doneHour?: number; actual: number;   // actual minutes
   created: string; notes?: string; dropped?: boolean; rolled?: number;
-  due?: string;                   // complete-by date
-  dueMonth?: string;              // 'YYYY-MM' when only the month is known
-  auto?: boolean;                 // planned day was chosen by the auto planner (can be re-planned)
-  locked?: boolean;               // planned day was set by the user (never moved by the planner)
-  overflow?: boolean;             // planner could not fit this before its deadline
 }
 export interface Block { id: string; label: string; kind: BlockKind; start: string; duration: number; days: number[]; date?: string }
 export interface Session { id: string; taskId: string; start: number; end: number; minutes: number }
@@ -54,7 +51,7 @@ export interface Settings {
   name: string; onboarded: boolean; showCompleted?: boolean; nudges?: boolean;
   dayStart: string; dayEnd: string; focusFactor: number; dailyBudget: number; workDays: number[]; lastBackup?: string;
 }
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 export interface State {
   goals: Goal[];
@@ -85,6 +82,16 @@ export function normalize(raw: any): State {
   if (!Array.isArray(s.settings.workDays) || !s.settings.workDays.length) s.settings.workDays = [0, 1, 2, 3, 4, 5, 6];
   // v3: tasks that hang off a monthly goal get that month as their 'complete by' month
   if ((raw?.version ?? 0) < 3) for (const t of s.tasks as any[]) if (!t.due && !t.dueMonth && t.goalId) { const g = s.monthGoals.find((x: any) => x.id === t.goalId); if (g) t.dueMonth = g.month; }
+  // v4: every task gets a start date; the old auto-planner fields go away
+  if ((raw?.version ?? 0) < 4) for (const t of s.tasks as any[]) {
+    if (!t.from) {
+      if (t.date) { t.from = t.date; if (!t.due && !t.dueMonth && !t.auto) t.due = t.date; }   // planned day becomes the start; date-only tasks stay one-day tasks
+      else t.from = t.created;
+    }
+    if (t.date && !t.start) delete t.date;                                                      // `date` now only pins a time block
+    if (t.due && t.from > t.due) t.from = t.due;
+    delete t.auto; delete t.locked; delete t.overflow; delete t.weekOf;
+  }
   s.version = DB_VERSION;
   return s as State;
 }

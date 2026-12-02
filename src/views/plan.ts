@@ -1,8 +1,7 @@
 import { addDays, addMonths, daysInMonth, dow, fmtDay, fmtMonth, monthOf, monthStart, parse, weekStart, DOW_NAMES, fmtWeekday } from '../dates';
-import { replan } from '../actions';
 import { dayScore } from '../engine/analytics';
-import { taskMonth } from '../engine/autoplan';
-import { backlog, tasksOn, weekCapacity } from '../engine/planning';
+import { activeOn, byUrgency, loadOn, taskEnd, taskMonth, taskStart } from '../engine/window';
+import { weekCapacity } from '../engine/planning';
 import { progressOf } from '../engine/projects';
 import { fmtDur } from '../engine/schedule';
 import { weekICS, download } from '../ics';
@@ -22,8 +21,8 @@ function monthView(): string {
   let cells = DOW_NAMES.slice(1).concat(DOW_NAMES[0]).map(d => `<div class="h">${d[0]}</div>`).join('');
   for (let i = 0; i < first; i++) cells += '<div class="mcell out"></div>';
   for (let d = 1; d <= n; d++) {
-    const key = `${mk}-${String(d).padStart(2, '0')}`, load = tasksOn(s, key).reduce((a, t) => a + (t.estimate || 30), 0), lvl = load === 0 ? '' : load < 120 ? 'l1' : load < 300 ? 'l2' : 'l3';
-    cells += `<button class="mcell ${lvl} ${key === now() ? 'today' : ''}" data-a="plan-day" data-date="${key}" aria-label="${fmtDay(key)}${load ? ', ' + fmtDur(load) + ' planned' : ''}">${d}</button>`;
+    const key = `${mk}-${String(d).padStart(2, '0')}`, ev = s.tasks.filter(t => !t.dropped && (taskStart(t) === key || taskEnd(s, t) === key || t.doneDate === key)).length, lvl = ev === 0 ? '' : ev < 2 ? 'l1' : ev < 4 ? 'l2' : 'l3';
+    cells += `<button class="mcell ${lvl} ${key === now() ? 'today' : ''}" data-a="plan-day" data-date="${key}" aria-label="${fmtDay(key)}${ev ? ', ' + ev + ' starting, due or done' : ''}">${d}</button>`;
   }
   const blocks = activeProjects().map(p => {
     const ts = s.tasks.filter(t => t.projectId === p.id && !t.dropped && taskMonth(s, t) === mk); if (!ts.length) return '';
@@ -35,20 +34,20 @@ function monthView(): string {
   ${s.projects.length ? `<button class="btn ghost block" data-a="open-mreview" data-month="${mk}">Monthly review</button>` : ''}`;
 }
 
+const contRow = (t: any) => { const p = proj(t.projectId); return `<button class="cont" data-a="task-edit" data-id="${t.id}"><i style="--c:${p ? projColor(p.color) : 'var(--faint)'}"></i><span class="ell"><b>${esc(t.title)}</b> · continuing, finish by ${fmtDay(taskEnd(get(), t))}</span></button>`; };
 function weekView(): string {
-  const s = get(), w = weekStart(ui.planDate), cap = weekCapacity(s, w), days = Array.from({ length: 7 }, (_, i) => addDays(w, i));
-  const open = s.tasks.filter(t => !t.done && !t.dropped), over = open.filter(t => t.overflow), autos = open.filter(t => t.auto).length;
-  const tone = cap.ratio > 1 ? 'bad' : cap.ratio > 0.85 ? 'warn' : 'ok', loose = backlog(s).filter(t => !t.due && !t.dueMonth && !t.projectId);
-  const wkTasks = days.flatMap(d => tasksOn(s, d)), done = wkTasks.filter(t => t.done).length;
-  return `${nav(`${fmtDay(w)} – ${fmtDay(addDays(w, 6))}`, w === weekStart(now()) ? 'This week' : '')}
-  <div class="card"><div class="row"><b class="grow">Week load</b><b>${Math.round(cap.ratio * 100)}%</b>${autos ? `<button class="btn small soft" data-a="replan">${icon('wand', 14)} Re-plan</button>` : ''}</div>
+  const s = get(), t0 = now(), w = weekStart(ui.planDate), cap = weekCapacity(s, w, t0), days = Array.from({ length: 7 }, (_, i) => addDays(w, i));
+  const tone = cap.ratio > 1 ? 'bad' : cap.ratio > 0.85 ? 'warn' : 'ok';
+  const wkTasks = new Set(days.flatMap(d => activeOn(s, d, t0).filter(t => t.done || taskStart(t) <= d).map(t => t.id))), all = s.tasks.filter(t => wkTasks.has(t.id)), done = all.filter(t => t.done).length;
+  return `${nav(`${fmtDay(w)} – ${fmtDay(addDays(w, 6))}`, w === weekStart(t0) ? 'This week' : '')}
+  <div class="card"><div class="row"><b class="grow">Week load</b><b>${Math.round(cap.ratio * 100)}%</b></div>
     <div class="capbar">${bar(Math.min(1, cap.ratio), { tone })}</div>
-    <p class="sub">${fmtDur(cap.planned)} planned of ${fmtDur(cap.available)} capacity · ${done} of ${wkTasks.length} done</p>
-    <p class="sub">${cap.overloaded ? 'Over capacity. Move a date, cut something, or raise your daily work time in Preferences.' : cap.ratio > 0.85 ? 'Nearly full. Leave a buffer for surprises.' : 'Room to spare.'}</p></div>
-  ${over.length ? `<div class="card banner bad"><div class="ico">${icon('warn', 18)}</div><div class="grow"><b>${over.length} item${over.length > 1 ? 's' : ''} won't fit before ${over.length > 1 ? 'their' : 'its'} date</b>${over.slice(0, 3).map(t => `<p><button class="link" data-a="task-edit" data-id="${t.id}">${esc(t.title)}</button></p>`).join('')}<p>Move a date later or cut something.</p></div></div>` : ''}
-  <div class="card">${days.map(d => { const dts = tasksOn(s, d), plan = cap.days.find(x => x.date === d)!, dt = parse(d);
-    return `<div class="wday ${d === now() ? 'today' : ''}"><div class="wh"><button data-a="plan-day" data-date="${d}" style="flex:1"><b>${fmtWeekday(d).slice(0, 3)} ${dt.getDate()} ${dt.toLocaleDateString(undefined, { month: 'short' })}</b>${d === now() ? ' <span class="tag">Today</span>' : ''} <span class="muted small">${dts.length ? `${dts.length} item${dts.length > 1 ? 's' : ''} · ${fmtDur(plan.planned)}${plan.available ? ' / ' + fmtDur(plan.available) : ''}` : ''}</span></button><button class="add" data-a="task-new" data-date="${d}" aria-label="Add task on ${fmtDay(d)}">${icon('plus', 20)}</button></div>${dts.length ? dts.map(t => taskRow(t)).join('') : '<p class="sub" style="padding:2px 0 4px">Nothing planned</p>'}</div>`; }).join('')}</div>
-  ${loose.length ? `<div class="card"><b>Not planned yet</b><p class="sub">Tap one to give it a day.</p>${loose.slice(0, 8).map(t => taskRow(t)).join('')}</div>` : ''}
+    <p class="sub">${fmtDur(cap.planned)} of work spread over ${fmtDur(cap.available)} capacity · ${done} of ${all.length} done</p>
+    <p class="sub">${cap.overloaded ? 'Over capacity. Give something a later finish date or cut it, or raise your daily work time in Preferences.' : cap.ratio > 0.85 ? 'Nearly full. Leave a buffer for surprises.' : 'Room to spare.'}</p></div>
+  <div class="card">${days.map(d => {
+    const dts = activeOn(s, d, t0).sort(byUrgency(s)), key = (t: any) => t.done || taskStart(t) === d || taskEnd(s, t) === d || t.date === d || d === t0 && taskEnd(s, t) < d;
+    const full = dts.filter(key), cont = dts.filter(x => !key(x)), dt = parse(d), load = loadOn(s, d, t0);
+    return `<div class="wday ${d === t0 ? 'today' : ''}"><div class="wh"><button data-a="plan-day" data-date="${d}" style="flex:1"><b>${fmtWeekday(d).slice(0, 3)} ${dt.getDate()} ${dt.toLocaleDateString(undefined, { month: 'short' })}</b>${d === t0 ? ' <span class="tag">Today</span>' : ''} <span class="muted small">${dts.length ? `${dts.length} item${dts.length > 1 ? 's' : ''}${load ? ' · ' + fmtDur(load) : ''}` : ''}</span></button><button class="add" data-a="task-new" data-date="${d}" aria-label="Add task on ${fmtDay(d)}">${icon('plus', 20)}</button></div>${full.map(t => taskRow(t)).join('')}${cont.map(contRow).join('')}${dts.length ? '' : '<p class="sub" style="padding:2px 0 4px">Nothing planned</p>'}</div>`; }).join('')}</div>
   <div class="actions"><button class="btn small ghost" data-a="week-ics" data-week="${w}">${icon('calendar', 14)} Add week to Calendar</button><button class="btn small ghost" data-a="open-review" data-week="${w}">Weekly review</button></div>`;
 }
 
@@ -68,4 +67,4 @@ reg({
   'plan-day': el => { ui.planMode = 'day'; ui.planDate = el.dataset.date!; ui.tlScroll = -1; render(); },
   'week-ics': el => { const r = weekICS(get(), el.dataset.week!); if (!r.count) return toast('No timed tasks this week yet'); download(`stride-week-${el.dataset.week}.ics`, 'text/calendar', r.text); toast(`${r.count} events exported`); },
 });
-export { proj, progressOf, replan };
+export { proj, progressOf };
