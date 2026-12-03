@@ -8,5 +8,5 @@
 **Category / tags:** Puzzle, 2048, Casual, Numbers, Merge
 **Languages:** English
 **Ads in the game:** opt-in rewarded ad (undo) and a commercial break after game over when the player presses Play again.
-**Files:** merge-2048-build.zip, icon-512x512.png, cover-*.png, screenshot-*.png
+**Files:** merge-2048-crazygames.zip, merge-2048-build.zip, icon-512x512.png, cover-*.png, screenshot-*.png
 **Note:** plain 2048 clones are common and portals often reject them. Submit Coin Tycoon first.

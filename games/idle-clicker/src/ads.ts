@@ -47,7 +47,7 @@ const crazy = (): AdProvider => {
     });
   return {
     name: 'crazygames',
-    init: async () => { await sdk().init(); },
+    init: async () => { await sdk().init(); safe(() => sdk().game.loadingStart()); },
     loadingFinished: () => safe(() => sdk().game.loadingStop()),
     gameplayStart: () => safe(() => sdk().game.gameplayStart()),
     gameplayStop: () => safe(() => sdk().game.gameplayStop()),
