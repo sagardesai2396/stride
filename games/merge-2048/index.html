@@ -19,6 +19,12 @@
 
     <div class="board-wrap">
       <div id="board" class="board" aria-label="Game board"></div>
+      <div id="intro" class="overlay" hidden>
+        <h2>How to play</h2>
+        <p class="eq">2 + 2 = 4</p>
+        <p>Swipe (or use arrow keys) to slide all tiles.<br>Same numbers that touch merge into one.<br>Make a 2048 tile. Board full = game over.</p>
+        <button id="start" class="btn primary">Got it</button>
+      </div>
       <div id="overlay" class="overlay" hidden>
         <h2 id="overlay-title">Game over</h2>
         <p id="overlay-score"></p>
@@ -30,6 +36,7 @@
     <div class="actions">
       <button id="undo" class="btn">Undo (watch ad)</button>
       <button id="restart" class="btn">New game</button>
+      <button id="help" class="btn icon" aria-label="How to play">?</button>
     </div>
     <p class="hint">Swipe or use arrow keys. Merge equal tiles to reach 2048.</p>
   </main>

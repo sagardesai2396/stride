@@ -29,3 +29,6 @@ h1 { margin:0; font-size:26px; letter-spacing:.5px; }
 .btn:disabled { opacity:.5; }
 .hint { margin:0; text-align:center; color:var(--muted); font-size:13px; }
 .overlay .btn { flex:none; width:80%; max-width:300px; }
+.btn.icon { flex:none; width:48px; padding:12px 0; }
+.overlay .eq { font-size:34px; font-weight:800; color:var(--text); margin:0 0 4px; }
+.overlay p { padding:0 18px; line-height:1.45; }

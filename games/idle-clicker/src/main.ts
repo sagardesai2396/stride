@@ -8,6 +8,7 @@ const coinsEl = $('coins'), cpsEl = $('cps'), tapEl = $<HTMLButtonElement>('tap'
 const wrap = $('tap-wrap'), upgradesEl = $('upgrades');
 const boostBtn = $<HTMLButtonElement>('boost'), prestigeBtn = $<HTMLButtonElement>('prestige');
 const starsBox = $('stars-box'), starsEl = $('stars'), starsBonusEl = $('stars-bonus');
+const coachEl = $('coach'), helpBtn = $('help');
 const modal = $('modal'), modalTitle = $('modal-title'), modalBody = $('modal-body'), modalActions = $('modal-actions');
 
 const read = (): string | null => { try { return localStorage.getItem(KEY); } catch { return null; } };
@@ -43,8 +44,26 @@ for (const u of L.UPGRADES) {
   rows.set(u.id, { btn, cost: btn.querySelector('.cost') as HTMLElement, count: btn.querySelector('.count') as HTMLElement });
 }
 
+const ownedTotal = () => Object.values(g.owned).reduce((a, b) => a + b, 0);
+
+/** One short hint for what to do next; empty once the player has the idea. */
+function coachText(): string {
+  const owned = ownedTotal();
+  if (owned >= 3) return '';
+  if (owned === 0) {
+    if (g.total < 1) return '👇 Tap the coin to earn coins';
+    if (L.UPGRADES.some(u => L.canBuy(g, u.id))) return '✅ You can afford an upgrade! Buy one below ⬇️';
+    return `Keep tapping. ${L.format(L.nextCost(g, 'finger') as number)} coins buys your first upgrade`;
+  }
+  return 'Nice! Upgrades keep earning even when you stop tapping';
+}
+
 function update() {
   const boost = boostOn();
+  const hint = coachText();
+  coachEl.hidden = hint === '';
+  coachEl.textContent = hint;
+  tapEl.classList.toggle('pulse', g.total < 1 && ownedTotal() === 0);
   coinsEl.textContent = L.format(g.coins);
   cpsEl.textContent = `${L.format(L.cps(g, boost))} / sec${boost ? ' (2x)' : ''}`;
   tapPowerEl.textContent = `+${L.format(L.tapPower(g, boost))} per tap`;
@@ -109,6 +128,18 @@ function showModal(title: string, body: string, actions: Action[]) {
   }
   modal.hidden = false;
 }
+
+// ---- how to play -----------------------------------------------------------
+const HOW_TO = [
+  '1. Tap the big coin 🪙 to earn coins.',
+  '2. Spend coins on upgrades below (green outline = you can afford it).',
+  '    👆 Strong Finger: more coins per tap.',
+  '    🧑‍🔧 Helper, ⛏️ Mine and others: coins every second, even while you are away.',
+  '3. Optional: watch an ad for 2x coins for 60 seconds.',
+  '4. Got lots of coins? Prestige restarts you with ⭐ stars. Each ⭐ is +25% income forever.',
+].join('\n');
+const showHelp = () => showModal('How to play', HOW_TO, [{ label: 'Got it', primary: true }]);
+helpBtn.addEventListener('click', showHelp);
 
 // ---- rewarded boost --------------------------------------------------------
 boostBtn.addEventListener('click', async () => {
@@ -177,5 +208,6 @@ window.addEventListener('pagehide', save);
   try { await ads.init(); } catch { /* run without ads */ }
   update();
   ads.loadingFinished();
-  checkOffline();
+  if (read() === null) { save(); showHelp(); }   // first visit: show how to play once
+  else checkOffline();
 })();

@@ -8,7 +8,13 @@ const BEST_KEY = 'merge2048.best';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const boardEl = $('board'), scoreEl = $('score'), bestEl = $('best');
 const overlay = $('overlay'), overlayScore = $('overlay-score');
+const intro = $('intro');
 const undoBtn = $<HTMLButtonElement>('undo'), overlayUndo = $<HTMLButtonElement>('overlay-undo');
+
+const SEEN_KEY = 'merge2048.seen';
+const seenIntro = (): boolean => { try { return localStorage.getItem(SEEN_KEY) === '1'; } catch { return false; } };
+function closeIntro() { intro.hidden = true; try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* private mode */ } }
+intro.hidden = seenIntro();
 
 const loadBest = (): number => { try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; } };
 const saveBest = (n: number) => { try { localStorage.setItem(BEST_KEY, String(n)); } catch { /* private mode */ } };
@@ -54,6 +60,7 @@ function setPlaying(on: boolean) {
 }
 
 function handleMove(dir: Dir) {
+  if (!intro.hidden) closeIntro();     // the first swipe also dismisses the intro
   if (state.over || busy) return;
   const res = move(state.board, dir);
   if (!res.moved) return;
@@ -109,6 +116,8 @@ boardEl.addEventListener('touchend', e => {
 });
 
 $('restart').addEventListener('click', restart);
+$('start').addEventListener('click', closeIntro);
+$('help').addEventListener('click', () => { intro.hidden = false; });
 $('again').addEventListener('click', restart);
 undoBtn.addEventListener('click', undo);
 overlayUndo.addEventListener('click', undo);
