@@ -11,7 +11,7 @@ Two ready-to-upload packages: `coin-tycoon/` (submit first) and `merge-2048/` (a
 
 ## What the game already does
 - `src/ads.ts` auto-detects `PokiSDK` or `CrazyGames.SDK`. Calls used: init, gameLoadingFinished, gameplayStart, gameplayStop, commercialBreak, rewardedBreak (Poki); the CrazyGames v3 equivalents. The Poki names match their public docs per my search, CrazyGames names are from memory. Check both against the current SDK docs.
-- Rewarded ads are opt-in. A commercial break only comes at a natural pause. Builds are about 14 KB with no external files.
+- Rewarded ads are opt-in. A commercial break only comes at a natural pause. Builds are under 10 KB zipped with no external files.
 
 ## Limits and risks
 - Nothing has been submitted. A portal may reject a game, and acceptance is not earnings. See the earlier estimate: a first game often makes little or nothing.

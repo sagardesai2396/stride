@@ -8,4 +8,4 @@
 **Category / tags:** Idle, Clicker, Casual, Simulation, Tycoon
 **Languages:** English
 **Ads in the game:** opt-in rewarded ads (2x coins, 2x offline earnings) and one commercial break when the player chooses Prestige.
-**Files:** coin-tycoon-build.zip (about 14 KB, index.html at the zip root), icon-512x512.png, cover-1920x1080.png, cover-800x800.png, cover-800x1200.png, screenshot-*.png
+**Files:** coin-tycoon-build.zip (about 6 KB, index.html at the zip root), icon-512x512.png, cover-1920x1080.png, cover-800x800.png, cover-800x1200.png, screenshot-*.png
